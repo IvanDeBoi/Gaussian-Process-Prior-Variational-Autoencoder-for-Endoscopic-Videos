@@ -26,7 +26,8 @@
 
 # --- Pretrained and trained weights (2.1 GB) ---
 **/Models/Weights/
-/weights/
+/weights/*
+!/weights/WEIGHTS.md
 **/Saved_Models/
 *.pth
 *.pt

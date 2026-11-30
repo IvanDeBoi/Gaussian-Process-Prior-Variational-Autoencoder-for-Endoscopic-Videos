@@ -3,13 +3,14 @@
 Everything is taken from ``config_endo.py`` (its ``is_on_HPC`` block: batch 64, latent 256, LPIPS at 256 px,
 VAE/HPA/SPA x EndoVAEEnc/GastroEnc/GaLoRaEnc with EndoVAEDec), then these values are replaced:
 
-    EPOCHS = 300, PERCENTAGE_FOR_TEST = 20, DECODERS = ['EndoVAEDec'] (['MSVQDec'] for MSVQ_VAE + MSVQEnc)
+    DECODERS = ['EndoVAEDec'] (['MSVQDec'] for MSVQ_VAE + MSVQEnc)
     SUBSTRING_FILTER   <- GPVAE_VIDEO     (required: the video name, i.e. the NPZ file name before " 336 X ...")
     FOLDER_DATA        <- GPVAE_DATA_DIR  (folder with the NPZ; default "Data/")
     MODELS             <- GPVAE_MODELS    (comma-separated; default VAE,GPVAE_HPA,GPVAE_SPA)
     ENCODERS           <- GPVAE_ENCODERS  (comma-separated; default EndoVAEEnc,GastroEnc,GaLoRaEnc)
     SEED               <- GPVAE_SEED      (default 42, as in config_endo.py)
-    EPOCHS             <- GPVAE_EPOCHS    (default 300; e.g. 500 for longer runs, 3 for a smoke test)
+    EPOCHS             <- GPVAE_EPOCHS    (default 500; 300 for the C3VDv2 20/40/60 % splits, 3 for a smoke test)
+    PERCENTAGE_FOR_TEST <- GPVAE_TEST_PERCENT (% of the frames held out at random; default 20)
 
 Example (Linux / macOS / Git Bash; see the README for PowerShell):
 
@@ -40,8 +41,8 @@ except KeyError:
 FOLDER_DATA = _os.environ.get("GPVAE_DATA_DIR", "Data/")
 IMG_SRC_FOLDER = PREFIX + "C3VDv2/" + SUBSTRING_FILTER  # noqa: F821 (only used by data preparation)
 
-EPOCHS = int(_os.environ.get("GPVAE_EPOCHS", "300"))  # default 300; e.g. 500, or 3 for a smoke test
-PERCENTAGE_FOR_TEST = 20
+EPOCHS = int(_os.environ.get("GPVAE_EPOCHS", "500"))  # default 500; 300 for the C3VDv2 20/40/60 % splits
+PERCENTAGE_FOR_TEST = int(_os.environ.get("GPVAE_TEST_PERCENT", "20"))
 MODELS = _env_list("GPVAE_MODELS", ["VAE", "GPVAE_HPA", "GPVAE_SPA"])
 ENCODERS = _env_list("GPVAE_ENCODERS", ["EndoVAEEnc", "GastroEnc", "GaLoRaEnc"])
 # Decoder per model: EndoVAEDec, except MSVQ_VAE, which only works with its own MSVQEnc + MSVQDec.

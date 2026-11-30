@@ -9,7 +9,8 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def experiment_config(monkeypatch, **env):
-    for k in ("GPVAE_VIDEO", "GPVAE_DATA_DIR", "GPVAE_MODELS", "GPVAE_ENCODERS", "GPVAE_SEED", "GPVAE_EPOCHS"):
+    for k in ("GPVAE_VIDEO", "GPVAE_DATA_DIR", "GPVAE_MODELS", "GPVAE_ENCODERS", "GPVAE_SEED", "GPVAE_EPOCHS",
+              "GPVAE_TEST_PERCENT"):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
@@ -25,7 +26,7 @@ def combos(cfg):
 def test_experiment_config_defaults_give_the_nine_combinations(monkeypatch):
     cfg = experiment_config(monkeypatch, GPVAE_VIDEO="c1_descending_t1_v2", GPVAE_DATA_DIR="/data/c3vd")
     assert cfg.substring_filter == "c1_descending_t1_v2" and cfg.folder_data == "/data/c3vd"
-    assert cfg.epochs == 300 and cfg.percentage_for_test == 20 and cfg.seed == 42
+    assert cfg.epochs == 500 and cfg.percentage_for_test == 20 and cfg.seed == 42
     assert sorted(combos(cfg)) == sorted((m, e, "EndoVAEDec") for m in ("VAE", "GPVAE_HPA", "GPVAE_SPA")
                                          for e in ("EndoVAEEnc", "GastroEnc", "GaLoRaEnc"))
     # everything else is config_endo.py's
@@ -37,8 +38,9 @@ def test_experiment_config_defaults_give_the_nine_combinations(monkeypatch):
 def test_experiment_config_one_combination_per_job(monkeypatch):
     cfg = experiment_config(monkeypatch, GPVAE_VIDEO="v", GPVAE_MODELS="GPVAE_HPA", GPVAE_ENCODERS="GaLoRaEnc",
                      GPVAE_SEED="7")
-    assert combos(cfg) == [("GPVAE_HPA", "GaLoRaEnc", "EndoVAEDec")] and cfg.seed == 7 and cfg.epochs == 300
+    assert combos(cfg) == [("GPVAE_HPA", "GaLoRaEnc", "EndoVAEDec")] and cfg.seed == 7 and cfg.epochs == 500
     assert experiment_config(monkeypatch, GPVAE_VIDEO="v", GPVAE_EPOCHS="3").epochs == 3
+    assert experiment_config(monkeypatch, GPVAE_VIDEO="v", GPVAE_TEST_PERCENT="60").percentage_for_test == 60
 
 
 def test_experiment_config_rejects_a_typo_and_a_missing_video(monkeypatch):

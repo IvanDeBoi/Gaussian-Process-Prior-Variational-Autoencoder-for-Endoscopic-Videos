@@ -1,6 +1,6 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: config_endo, gpvae_endo
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: gpvae_endo
 import os
 import argparse
 import numpy as np
@@ -11,10 +11,18 @@ import matplotlib.cm as cm
 import plotly.graph_objects as go
 
 
-from config_endo import (
-    FOLDER_POSES, SUBSTRING_FILTER, KERNEL, LATENT_DIM, MUST_USE_LPIPS, MUST_USE_MASK, MUST_USE_DECODER_GAN,
-    MUST_USE_GAP_FOR_TEST, GAP_SIZE
-)
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+FOLDER_POSES = _config.paths.folder_poses
+SUBSTRING_FILTER = _config.data.substring_filter
+KERNEL = _config.experiment.kernel
+LATENT_DIM = _config.experiment.latent_dim
+MUST_USE_LPIPS = _config.training.must_use_lpips
+MUST_USE_MASK = _config.data.must_use_mask
+MUST_USE_DECODER_GAN = _config.training.gan.enabled
+MUST_USE_GAP_FOR_TEST = _config.data.must_use_gap_for_test
+GAP_SIZE = _config.data.gap_size
 
 
 def load_c3vdv2_poses(pose_txt_path: str | Path):

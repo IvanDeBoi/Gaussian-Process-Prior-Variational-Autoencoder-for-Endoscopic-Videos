@@ -1,0 +1,12 @@
+# @package _global_
+# configs/no_mask.py: masking ablation (Section 4.4, Appendix C, Table 7): run=full_training without the
+# valid-pixel mask, so every pixel, specular highlights included, enters the reconstruction loss. EndoVAEEnc only.
+# Note: without the mask the metrics are also computed on all pixels; Table 7 compares both on the valid pixels.
+defaults:
+  - full_training
+  - _self_
+
+data:
+  must_use_mask: false
+experiment:
+  encoders: [EndoVAEEnc]

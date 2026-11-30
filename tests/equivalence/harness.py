@@ -33,7 +33,7 @@ BATCH = 8
 NEIGHBOURS = 4
 THREADS = 1
 
-# Settings the model code reads from config_endo, overridden to make the tiny runs cross every phase:
+# ModelSettings (gpvae_endo/config.py) values, overridden to make the tiny runs cross every phase:
 # LR warm-up -> cosine schedule, KL weight ramp -> max, best-state snapshots, early-stopping bookkeeping.
 TINY_SETTINGS = {
     "WARMUP_EPOCHS": 2,

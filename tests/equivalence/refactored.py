@@ -8,16 +8,14 @@ from gpvae_endo.models.gpvae_neighbours import GPVAEHPAModel, GPVAESPAModel
 from gpvae_endo.models.msvq_vae import MSVQVAEModel
 from gpvae_endo.models.vae import VAEModel
 
-# config_endo.py seeds the global RNGs when executed, so read it now (as the original did at import),
-# never after the run has been seeded.
-BASE_SETTINGS = load_model_settings()
+BASE_SETTINGS = load_model_settings()  # the defaults in gpvae_endo/config.py
 
 CLASSES = {"VAE": VAEModel, "GPVAE_Casale": GPVAECasaleModel, "GPVAE_HPA": GPVAEHPAModel,
            "GPVAE_SPA": GPVAESPAModel, "MSVQ_VAE": MSVQVAEModel}
 
 
 def tiny_settings(overrides: dict):
-    """config_endo's ModelSettings with the harness overrides (given as UPPER_CASE config names)."""
+    """The default ModelSettings with the harness overrides (given as UPPER_CASE config names)."""
     return BASE_SETTINGS.replace(**{k.lower(): v for k, v in overrides.items()})
 
 

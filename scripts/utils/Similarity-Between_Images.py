@@ -1,6 +1,6 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: config_endo, gpvae_endo
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: gpvae_endo
 # --- Imports ---
 import matplotlib.pyplot as plt
 
@@ -8,14 +8,15 @@ from datetime import datetime
 import time
 import random
 
-from config_endo import (
-    SEED,
-    FOLDER_DATA,
-    FOLDER_OUTPUT,
-    MUST_PRESERVE_COLOR,
-    RESOLUTION,
-    SUBSTRING_FILTER,
-)
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+SEED = _config.data.seed
+FOLDER_DATA = _config.paths.folder_data
+FOLDER_OUTPUT = _config.paths.folder_output
+MUST_PRESERVE_COLOR = _config.data.must_preserve_color
+RESOLUTION = _config.data.resolution
+SUBSTRING_FILTER = _config.data.substring_filter
 
 import os
 import cv2

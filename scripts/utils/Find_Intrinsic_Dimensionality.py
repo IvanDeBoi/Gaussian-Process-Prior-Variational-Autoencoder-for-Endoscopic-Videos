@@ -1,6 +1,6 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: config_endo, gpvae_endo
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: gpvae_endo
 # --- Imports ---
 import gpytorch
 import matplotlib.pyplot as plt
@@ -19,15 +19,16 @@ from torch.optim import Adam
 
 from Trash.GPLVM import bGPLVM
 from gpvae_endo.training.progress import ProgressTracker
-from config_endo import (
-    SEED,
-    FOLDER_DATA,
-    FOLDER_OUTPUT,
-    RESOLUTION,
-    SUBSTRING_FILTER,
-    DEVICE,
-    PCA_TARGET_VARIANCE,
-)
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+SEED = _config.data.seed
+FOLDER_DATA = _config.paths.folder_data
+FOLDER_OUTPUT = _config.paths.folder_output
+RESOLUTION = _config.data.resolution
+SUBSTRING_FILTER = _config.data.substring_filter
+DEVICE = _config.device
+PCA_TARGET_VARIANCE = _config.evaluation.pca_target_variance
 
 import os
 import numpy as np

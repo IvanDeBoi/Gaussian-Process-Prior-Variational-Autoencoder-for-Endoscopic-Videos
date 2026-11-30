@@ -1,0 +1,22 @@
+# Run configuration. Every key and its default (the values of the original config_endo.py) is defined and
+# type-checked in gpvae_endo/config.py; this file only selects the optional config groups:
+#   machine=local       the is_on_HPC = False settings (quick tests on a laptop)
+#   dataset=<video>     one of the 9 C3VD videos (configs/config_<video>.py)
+#   run=<experiment>    a paper experiment: experiment, full_training, gap, latent_dim, no_mask (configs/<name>.py);
+#                       run=pretrained evaluates saved models
+# Examples:
+#   python train.py dataset=c1_descending_t1_v2 run=experiment
+#   python train.py dataset=c1_descending_t1_v2 machine=local
+defaults:
+  - base_config
+  - machine: null
+  - dataset: null
+  - run: null
+  - _self_
+
+hydra:
+  run:
+    # One folder per run: Hydra's log and the composed config (.hydra/config.yaml).
+    dir: ${paths.folder_logs}hydra/${data.substring_filter}/${now:%Y-%m-%d_%H-%M-%S}
+  job:
+    chdir: false

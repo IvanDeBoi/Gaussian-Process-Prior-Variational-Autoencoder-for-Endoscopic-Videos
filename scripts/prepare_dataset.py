@@ -1,6 +1,6 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # repo root: config_endo, gpvae_endo
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))  # repo root: gpvae_endo
 import os
 import re
 import cv2
@@ -15,16 +15,16 @@ MUST_USE_SPEC_DUCK_M = True
 MUST_USE_OVER_M = False
 
 
-from config_endo import (
-    FOLDER_DATA,
-    IMG_SRC_FOLDER,
-    FOLDER_OUTPUT,
-    MUST_PRESERVE_COLOR,
-    RESOLUTION,
-    SUBSTRING_FILTER,
-    GASTRONET_MEAN,
-    GASTRONET_STD
-)
+from gpvae_endo.config import GASTRONET_MEAN, GASTRONET_STD
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+FOLDER_DATA = _config.paths.folder_data
+IMG_SRC_FOLDER = _config.image_source_folder
+FOLDER_OUTPUT = _config.paths.folder_output
+MUST_PRESERVE_COLOR = _config.data.must_preserve_color
+RESOLUTION = _config.data.resolution
+SUBSTRING_FILTER = _config.data.substring_filter
 
 # --- Added: mask utilities from Utils/MaskPixels.py ---
 from scripts.utils.MaskPixels import (

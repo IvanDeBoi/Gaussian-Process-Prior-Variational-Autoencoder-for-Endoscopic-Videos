@@ -1,0 +1,6 @@
+# @package _global_
+# configs/experiment.py: the 9 combinations VAE/GPVAE_HPA/GPVAE_SPA x EndoVAEEnc/GastroEnc/GaLoRaEnc,
+# 500 epochs, 20 % of the frames held out at random (data.percentage_for_test). Pick the video with dataset=...
+experiment:
+  epochs: 500
+  models: [VAE, GPVAE_HPA, GPVAE_SPA]

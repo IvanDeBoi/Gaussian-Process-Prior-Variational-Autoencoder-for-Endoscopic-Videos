@@ -1,0 +1,13 @@
+# @package _global_
+# configs/gap.py: gap experiment (Section 5.4, Figure 8): run=experiment, but a contiguous block of 10 frames
+# in the middle of the video is held out; these are the only frames excluded from training. 300 epochs.
+defaults:
+  - experiment
+  - _self_
+
+data:
+  percentage_for_test: 0
+  must_use_gap_for_test: true
+  gap_size: 10
+experiment:
+  epochs: 300

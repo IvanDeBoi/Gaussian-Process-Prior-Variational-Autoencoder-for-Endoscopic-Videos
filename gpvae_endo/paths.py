@@ -1,4 +1,4 @@
-"""Where a run reads and writes files. All folders come from the run's config file."""
+"""Where a run reads and writes files. All folders come from the run's settings (``paths.*``)."""
 from __future__ import annotations
 
 import os

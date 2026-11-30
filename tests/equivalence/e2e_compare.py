@@ -53,6 +53,27 @@ MUST_CALCULATE_PSNR = True
 MUST_PLOT_COVARIANCE = True
 DEVICE = "cpu"
 """
+# The same settings for the refactored pipeline (Hydra overrides of gpvae_endo/config.py; its defaults are
+# the values of legacy_config_endo.py).
+HYDRA_OVERRIDES = [
+    "data.substring_filter=synthetic",
+    "experiment.models=[VAE,GPVAE_HPA,GPVAE_SPA,MSVQ_VAE]",
+    "experiment.encoders=[EndoVAEEnc,MSVQEnc]",
+    "experiment.decoders=[EndoVAEDec,MSVQDec]",
+    "experiment.epochs=3",
+    "experiment.latent_dim=8",
+    "experiment.batch_size=4",
+    "experiment.codebook_size=16",
+    "experiment.nr_of_neighbours=4",
+    "data.percentage_for_test=25",
+    "data.percentage_for_tail=0",
+    "paths.folder_to_save_reconstructed=Recon/",
+    "evaluation.must_reconstruct_all=true",
+    "evaluation.must_calculate_fid=true",
+    "evaluation.must_calculate_ssim=true",
+    "evaluation.must_calculate_psnr=true",
+    "evaluation.must_plot_covariance=true",
+]
 
 
 def make_npz(path: Path) -> None:
@@ -79,8 +100,9 @@ def prepare_workdir(workdir: Path, npz: Path) -> Path:
     for sub in ("Data", "Logs", "Pics", "Debug", "Saved_Models", "Recon"):
         (workdir / sub).mkdir(parents=True)
     shutil.copy(npz, workdir / "Data" / npz.name)
-    cfg = workdir / "config_e2e.py"
-    cfg.write_text((REPO / "config_endo.py").read_text(encoding="utf-8") + OVERRIDES, encoding="utf-8")
+    cfg = workdir / "config_e2e.py"  # the original driver's config file (the refactored run uses Hydra)
+    legacy_cfg = Path(__file__).with_name("legacy_config_endo.py")
+    cfg.write_text(legacy_cfg.read_text(encoding="utf-8") + OVERRIDES, encoding="utf-8")
     return cfg
 
 
@@ -171,14 +193,15 @@ def main(argv) -> int:
     make_npz(npz)
     driver = patched_legacy(legacy, scratch)
     new_env = {"PYTHONPATH": str(REPO)}
+    new_cmd = [sys.executable, str(REPO / "train.py"), *HYDRA_OVERRIDES]
 
     # 1. train from scratch with both. Informational only: on this CPU even two runs of the ORIGINAL differ
     #    in the 6th-7th significant digit, so training is compared bit for bit by the tiny
     #    runs in tests/test_equivalence.py instead.
     old_dir, new_dir = scratch / "train_original", scratch / "train_refactored"
+    prepare_workdir(new_dir, npz)
     procs = [start([sys.executable, str(driver), "--config", str(prepare_workdir(old_dir, npz))], old_dir, {}),
-             start([sys.executable, "-m", "gpvae_endo", "run", "--config", str(prepare_workdir(new_dir, npz))],
-                   new_dir, new_env)]
+             start(new_cmd, new_dir, new_env)]
     for proc, d in zip(procs, (old_dir, new_dir)):
         wait(proc, d)
     compare_runs(old_dir, new_dir, "training from scratch (informational)", show=12)
@@ -189,13 +212,15 @@ def main(argv) -> int:
     eval_old, eval_new = scratch / "eval_original", scratch / "eval_refactored"
     extra = "\nMUST_ALWAYS_TRAIN_FROM_SCRATCH = False\n"
     procs = []
-    for d, cmd_head, env in ((eval_old, [sys.executable, str(driver)], {}),
-                             (eval_new, [sys.executable, "-m", "gpvae_endo", "run"], new_env)):
+    for d, cmd, env in ((eval_old, [sys.executable, str(driver), "--config"], {}),
+                        (eval_new, [*new_cmd, "experiment.must_always_train_from_scratch=false"], new_env)):
         cfg = prepare_workdir(d, npz)
         cfg.write_text(cfg.read_text(encoding="utf-8") + extra, encoding="utf-8")
         shutil.rmtree(d / "Saved_Models")
         shutil.copytree(old_dir / "Saved_Models", d / "Saved_Models")
-        procs.append((start([*cmd_head, "--config", str(cfg)], d, env), d))
+        if d == eval_old:
+            cmd = [*cmd, str(cfg)]
+        procs.append((start(cmd, d, env), d))
     for proc, d in procs:
         wait(proc, d)
     ok = compare_runs(eval_old, eval_new, "evaluating the same saved models", show=120)

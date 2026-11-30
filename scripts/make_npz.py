@@ -130,7 +130,7 @@ def main(argv=None) -> int:
                 print(f"  {n} frames written ({time.time() - t0:.0f} s)")
         print(f"{n} frames at {RES}x{RES} ({time.time() - t0:.0f} s); computing masks ...")
 
-        from config_endo import GASTRONET_MEAN, GASTRONET_STD
+        from gpvae_endo.config import GASTRONET_MEAN, GASTRONET_STD
         from scripts.prepare_dataset import load_and_prepare_data
 
         Y01, Ym0s1, Ym0s1G, x, o_mean, o_std, M = load_and_prepare_data(

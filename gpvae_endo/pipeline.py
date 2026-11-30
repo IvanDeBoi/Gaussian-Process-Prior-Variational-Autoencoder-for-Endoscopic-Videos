@@ -2,11 +2,11 @@
 
 This is the original driver (``Latent_Space_Discovery.py``) step by step:
 
-1. read the config file; start a log file (everything printed also goes to ``Logs/run log ... .txt``);
+1. take the settings (see :mod:`gpvae_endo.config`); start a log file (everything printed also goes to ``Logs/run log ... .txt``);
 2. seed the random generators (``SEED``);
 3. load the video's NPZ file and split its frames into training and test frames;
 4. for every allowed (model, encoder, decoder) combination: build the model, train it (or load it from
-   ``Saved_Models/`` when ``MUST_ALWAYS_TRAIN_FROM_SCRATCH = False`` and it exists), save it, evaluate it;
+   ``Saved_Models/`` when ``experiment.must_always_train_from_scratch=false`` and it exists), save it, evaluate it;
 5. append a results table to ``Experiment_Summaries.txt``.
 
 New compared with the original: optional checkpoints (see :mod:`gpvae_endo.training.checkpoint`), so a
@@ -19,19 +19,12 @@ import os
 import sys
 import time
 import warnings
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional
 
 import matplotlib.pyplot as plt
 import torch
 
-from gpvae_endo.config import (
-    ExperimentConfig,
-    load_config_module,
-    load_model_settings,
-    warn_ignored_model_settings,
-)
+from gpvae_endo.config import CheckpointOptions, Config
 from gpvae_endo.data.dataset import load_video, scale_frame_numbers, split_frames
 from gpvae_endo.evaluation.evaluate import evaluate_model
 from gpvae_endo.models.factory import build_model, model_file_name
@@ -50,42 +43,26 @@ for _message in ("enable_nested_tensor.*norm_first", "Tight layout not applied",
 plt.rcParams["figure.constrained_layout.use"] = False
 
 
-
-@dataclass
-class CheckpointOptions:
-    """Command-line checkpoint settings (``python -m gpvae_endo run --checkpoint ...``)."""
-
-    enabled: bool = False
-    interval_s: float = 900.0
-    deadline_margin_s: float = 600.0
-    stop_after_epochs: Optional[int] = None
-
-
 def checkpoint_path(model_path: str) -> str:
     """``Saved_Models/<model file name>.ckpt.pt`` next to the model file."""
     return (model_path[:-len(".pth")] if model_path.endswith(".pth") else model_path) + ".ckpt.pt"
 
 
-def run(config_path: Optional[str] = None, checkpoints: Optional[CheckpointOptions] = None) -> None:
-    """Run the experiment described by `config_path` (default ``config_endo.py``).
+def run(config: Config, config_source: str = "defaults") -> None:
+    """Run the experiment described by `config`; `config_source` (where it came from) is only logged.
 
     Raises :class:`gpvae_endo.training.checkpoint.RequeueRequested` when checkpointing is on and the job's
     time is nearly up; the command line turns that into exit code 85.
     """
-    checkpoints = checkpoints or CheckpointOptions()
-
-    # 1. settings. Both config files seed the random generators when they are read, so they are read
-    #    first, before this run seeds them (as in the original, where they were imported at start-up).
-    config_path, module = load_config_module(config_path)
-    cfg = ExperimentConfig.from_module(module, config_path)
-    settings = load_model_settings()
+    # 1. settings
+    config.validate()
+    cfg, settings, checkpoints = config.experiment_config(), config.model_settings(), config.checkpoint
 
     paths = OutputPaths.from_config(cfg)
     paths.create()
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     sys.stdout = Tee(f"{cfg.folder_logs}run log {cfg.substring_filter} {cfg.resolution} {timestamp}.txt")
-    print(f"Using config file: {config_path}")
-    warn_ignored_model_settings(module, settings)
+    print(f"Using config file: {config_source}")
 
     # 2. seeding
     seed_everything(cfg.seed)

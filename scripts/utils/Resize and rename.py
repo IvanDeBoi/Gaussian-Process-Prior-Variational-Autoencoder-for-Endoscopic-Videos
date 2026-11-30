@@ -1,12 +1,13 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: config_endo, gpvae_endo
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: gpvae_endo
 from pathlib import Path
 from PIL import Image
 
-from config_endo import (
-    SUBSTRING_FILTER
-)
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+SUBSTRING_FILTER = _config.data.substring_filter
 
 input_dir = Path(f"C:/Endo/C3VDv2/{SUBSTRING_FILTER}/rgb")
 output_dir = Path(f"C:/Endo/Images from datasets/C3VDv2/{SUBSTRING_FILTER}")

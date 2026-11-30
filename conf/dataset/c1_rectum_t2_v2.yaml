@@ -1,0 +1,6 @@
+# @package _global_
+# configs/config_c1_rectum_t2_v2.py: config_endo.py with this video and 300 epochs
+data:
+  substring_filter: c1_rectum_t2_v2
+experiment:
+  epochs: 300

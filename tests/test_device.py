@@ -5,6 +5,7 @@ import pytest
 import torch
 
 from gpvae_endo import cli
+from gpvae_endo.config import Config
 from gpvae_endo.utils import device as dev
 
 
@@ -31,9 +32,9 @@ def test_explicit_cpu_is_always_fine(no_gpu):
 def test_cli_reports_missing_gpu(no_gpu, monkeypatch, capsys):
     import gpvae_endo.pipeline as pipeline
 
-    def fake_run(config_path, options):
+    def fake_run(config, source):
         dev.require_gpu_or_allowed_cpu()
 
     monkeypatch.setattr(pipeline, "run", fake_run)
-    assert cli.main(["run", "cfg.py"]) == 1
+    assert cli.execute(Config()) == 1
     assert "GPVAE_ALLOW_CPU" in capsys.readouterr().out

@@ -1,0 +1,10 @@
+# @package _global_
+# configs/pretrained.py: run=experiment, but a model found in Saved_Models/ is loaded and evaluated instead of
+# trained (a missing one is trained from scratch). For the models of another experiment, add the same setting to
+# that run instead, e.g. run=full_training experiment.must_always_train_from_scratch=false.
+defaults:
+  - experiment
+  - _self_
+
+experiment:
+  must_always_train_from_scratch: false

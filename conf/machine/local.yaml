@@ -1,0 +1,18 @@
+# @package _global_
+# config_endo.py with is_on_HPC = False: small, fast settings for quick local tests.
+experiment:
+  epochs: 100
+  batch_size: 8
+  codebook_size: 128
+  allowed_pairs_per_model:
+    VAE: [[EndoVAEEnc, EndoVAEDec], [GaLoRaEnc, EndoVAEDec]]
+    GPVAE_HPA: [[EndoVAEEnc, EndoVAEDec], [GaLoRaEnc, EndoVAEDec]]
+    GPVAE_SPA: [[EndoVAEEnc, EndoVAEDec]]
+    MSVQ_VAE: [[MSVQEnc, MSVQDec]]
+training:
+  lpips_res: 32
+  lora_rank: 6
+  lora_alpha: 6
+  lora_target_keywords: [qkv]
+paths:
+  folder_to_save_reconstructed: C:/Endo/Recon/

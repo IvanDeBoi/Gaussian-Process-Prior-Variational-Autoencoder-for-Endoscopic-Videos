@@ -1,0 +1,6 @@
+# @package _global_
+# configs/config_c2_transverse2_t1_v3.py: config_endo.py with this video and 300 epochs
+data:
+  substring_filter: c2_transverse2_t1_v3
+experiment:
+  epochs: 300

@@ -14,6 +14,7 @@ import torch
 import harness
 import refactored
 from gpvae_endo import cli
+from gpvae_endo.config import Config
 from gpvae_endo.training.checkpoint import (
     EXIT_REQUEUE,
     CheckpointConfig,
@@ -111,12 +112,14 @@ def test_refuses_checkpoint_from_other_settings(tmp_path):
 def test_cli_turns_requeue_into_exit_85(monkeypatch):
     import gpvae_endo.pipeline as pipeline
 
-    def fake_run(config_path, options):
-        assert options.enabled and options.stop_after_epochs == 3
+    def fake_run(config, source):
+        assert config.checkpoint.enabled and config.checkpoint.stop_after_epochs == 3
         raise RequeueRequested("stop_after", 3, "x.ckpt.pt", saved=True)
 
     monkeypatch.setattr(pipeline, "run", fake_run)
-    assert cli.main(["run", "cfg.py", "--checkpoint", "--stop-after-epochs", "3"]) == 85
+    config = Config()
+    config.checkpoint.enabled, config.checkpoint.stop_after_epochs = True, 3
+    assert cli.execute(config) == 85
 
 
 def test_atomic_save_keeps_old_file_when_writing_fails(tmp_path):

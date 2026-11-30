@@ -1,0 +1,9 @@
+# @package _global_
+# configs/full_training.py: full-training experiment (Tables 3, 4 and 5, Figures 2, 5, 6 and 7):
+# run=experiment with every frame used for training.
+defaults:
+  - experiment
+  - _self_
+
+data:
+  percentage_for_test: 0

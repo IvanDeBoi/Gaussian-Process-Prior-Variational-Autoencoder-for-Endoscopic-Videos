@@ -1,11 +1,12 @@
 import sys as _sys
 from pathlib import Path as _Path
-_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: config_endo, gpvae_endo
-from config_endo import (
-    FOLDER_DATA,
-    RESOLUTION,
-    SUBSTRING_FILTER,
-)
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2]))  # repo root: gpvae_endo
+from gpvae_endo.config import Config
+
+_config = Config()  # defaults from gpvae_endo/config.py
+FOLDER_DATA = _config.paths.folder_data
+RESOLUTION = _config.data.resolution
+SUBSTRING_FILTER = _config.data.substring_filter
 
 import os
 import numpy as np

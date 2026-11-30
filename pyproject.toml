@@ -23,6 +23,7 @@ dependencies = [
     "imageio",
     "pillow",
     "huggingface-hub",
+    "hydra-core>=1.3.8",
 ]
 
 [project.optional-dependencies]

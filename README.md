@@ -57,7 +57,7 @@ are also saved in a text file in `weights/`.
   `GastroEnc` and `GaLoRaEnc` stop with a `FileNotFoundError`.
 - `EndoVAEEnc` is trained from scratch and needs neither file. The only other networks are VGG (for LPIPS) and
   Inception (for FID), which their libraries download automatically. So without `dinov2_base.pth` you can still
-  run every model with `EndoVAEEnc`: set `GPVAE_ENCODERS=EndoVAEEnc` in steps 4 and 5.
+  run every model with `EndoVAEEnc`: add `'experiment.encoders=[EndoVAEEnc]'` in steps 4 and 5.
 
 **Trained models are not released**, because of their size (about 0.4 TB for all experiments). They can be
 retrained with the configs in [Reproducing the paper](#reproducing-the-paper) and seed 42.
@@ -73,7 +73,7 @@ The experiments use 9 videos of C3VDv2 (paper, Table 2) and 9 videos of Kvasir-C
 | `Data/kvasir/kvasir_7ad22d50ebaf4596 336 X Ym01sGM.npz` | Kvasir-Capsule `7ad22d50ebaf4596` |
 | `Data/hyperkvasir/hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ 336 X Ym01sGM.npz` | a HyperKvasir video |
 
-To run one of them, point `GPVAE_DATA_DIR` at its folder, e.g. `GPVAE_DATA_DIR=Data/c3vd`. For the other
+To run one of them, point `paths.folder_data` at its folder, e.g. `paths.folder_data=Data/c3vd`. For the other
 videos, download the datasets from their providers and make the data files as described below:
 
 | Dataset | Source files | Video names (data files) |
@@ -123,40 +123,23 @@ Before a long run, check that everything works with a 3-epoch run of two models 
 that comes with the repository (`Data/c3vd`):
 
 ```bash
-# Linux / macOS / Git Bash
-GPVAE_VIDEO=c1_descending_t1_v2 GPVAE_DATA_DIR=Data/c3vd GPVAE_MODELS=VAE,GPVAE_HPA GPVAE_ENCODERS=EndoVAEEnc \
-  GPVAE_EPOCHS=3 uv run python -m gpvae_endo run configs/experiment.py
-```
-
-```powershell
-# Windows PowerShell
-$env:GPVAE_VIDEO = "c1_descending_t1_v2"; $env:GPVAE_DATA_DIR = "Data/c3vd"
-$env:GPVAE_MODELS = "VAE,GPVAE_HPA"; $env:GPVAE_ENCODERS = "EndoVAEEnc"; $env:GPVAE_EPOCHS = "3"
-uv run python -m gpvae_endo run configs/experiment.py
+uv run python train.py dataset=c1_descending_t1_v2 paths.folder_data=Data/c3vd \
+  'experiment.models=[VAE,GPVAE_HPA]' 'experiment.encoders=[EndoVAEEnc]' experiment.epochs=3
 ```
 
 The same check on the Kvasir-Capsule data file that comes with the repository (`Data/kvasir`):
 
 ```bash
-# Linux / macOS / Git Bash
-GPVAE_VIDEO=kvasir_7ad22d50ebaf4596 GPVAE_DATA_DIR=Data/kvasir GPVAE_MODELS=VAE,GPVAE_HPA GPVAE_ENCODERS=EndoVAEEnc \
-  GPVAE_EPOCHS=3 uv run python -m gpvae_endo run configs/experiment.py
-```
-
-```powershell
-# Windows PowerShell
-$env:GPVAE_VIDEO = "kvasir_7ad22d50ebaf4596"; $env:GPVAE_DATA_DIR = "Data/kvasir"
-$env:GPVAE_MODELS = "VAE,GPVAE_HPA"; $env:GPVAE_ENCODERS = "EndoVAEEnc"; $env:GPVAE_EPOCHS = "3"
-uv run python -m gpvae_endo run configs/experiment.py
+uv run python train.py data.substring_filter=kvasir_7ad22d50ebaf4596 paths.folder_data=Data/kvasir \
+  'experiment.models=[VAE,GPVAE_HPA]' 'experiment.encoders=[EndoVAEEnc]' experiment.epochs=3
 ```
 
 - It passes when the run ends with exit code 0 and `Experiment_Summaries.txt` has a new table with one row per
   model. The metrics of a 3-epoch model mean nothing.
-- Add `GastroEnc` to `GPVAE_ENCODERS` to also check the ViT weights, and run it once more with
-  `GPVAE_MODELS=MSVQ_VAE` and `GPVAE_ENCODERS=MSVQEnc` to check the MSVQ-VAE baseline.
-- Delete `Saved_Models/` afterwards (or run the test in another folder): `configs/pretrained.py` would otherwise
-  load these 3-epoch models instead of training new ones. In PowerShell, the `$env:` variables stay set for the
-  session; clear them with `Remove-Item Env:GPVAE_*`.
+- Add `GastroEnc` to `experiment.encoders` to also check the ViT weights, and run it once more with
+  `'experiment.models=[MSVQ_VAE]' 'experiment.encoders=[MSVQEnc]'` to check the MSVQ-VAE baseline.
+- Delete `Saved_Models/` afterwards (or run the test in another folder): `run=pretrained` would otherwise
+  load these 3-epoch models instead of training new ones.
 - Without a GPU the run stops with exit code 1. `GPVAE_ALLOW_CPU=1` runs it on the CPU, much more slowly.
 - `uv run pytest -m "not slow"` checks the code without data or GPU (see [Tests](#11-tests)).
 
@@ -164,42 +147,31 @@ uv run python -m gpvae_endo run configs/experiment.py
 
 The paper compares ten models per video (paper, Table 1): the nine combinations of `VAE`, `GPVAE_HPA`,
 `GPVAE_SPA` × `EndoVAEEnc`, `GastroEnc`, `GaLoRaEnc`, plus the `MSVQ_VAE` baseline. The first command trains
-and evaluates the nine combinations on one video, with the settings in `configs/experiment.py` (500 epochs, 20 %
-of the frames held out as test frames, seed 42):
+and evaluates the nine combinations on one video with `run=experiment` (500 epochs, 20 % of the frames held
+out as test frames, seed 42). Pick a C3VDv2 video with `dataset=`, one of the files in `conf/dataset/`, and any
+other video (e.g. Kvasir-Capsule) with `data.substring_filter=`:
 
 ```bash
-# Linux / macOS / Git Bash
-GPVAE_VIDEO=c1_descending_t1_v2 uv run python -m gpvae_endo run configs/experiment.py
-```
-
-```powershell
-# Windows PowerShell
-$env:GPVAE_VIDEO = "c1_descending_t1_v2"
-uv run python -m gpvae_endo run configs/experiment.py
+uv run python train.py dataset=c1_descending_t1_v2 run=experiment
+uv run python train.py data.substring_filter=kvasir_7ad22d50ebaf4596 run=experiment
 ```
 
 The tenth model, `MSVQ_VAE`, has its own encoder and decoder, so it gets a command of its own:
 
 ```bash
-# Linux / macOS / Git Bash
-GPVAE_VIDEO=c1_descending_t1_v2 GPVAE_MODELS=MSVQ_VAE GPVAE_ENCODERS=MSVQEnc uv run python -m gpvae_endo run configs/experiment.py
+uv run python train.py dataset=c1_descending_t1_v2 run=experiment 'experiment.models=[MSVQ_VAE]' 'experiment.encoders=[MSVQEnc]'
 ```
 
-```powershell
-# Windows PowerShell
-$env:GPVAE_VIDEO = "c1_descending_t1_v2"; $env:GPVAE_MODELS = "MSVQ_VAE"; $env:GPVAE_ENCODERS = "MSVQEnc"
-uv run python -m gpvae_endo run configs/experiment.py
-```
-
-- To run only some models or encoders, set `GPVAE_MODELS` and/or `GPVAE_ENCODERS`, comma-separated. For
-  example, `GPVAE_ENCODERS=EndoVAEEnc` runs the 3 models that do not need `dinov2_base.pth`.
+- Any setting can be changed on the command line as `key=value` (see [Configuration](#7-configuration)). To
+  run only some models or encoders, give a list: `'experiment.encoders=[EndoVAEEnc]'` runs the 3 models that
+  do not need `dinov2_base.pth`.
 - Each model trains for at most 500 epochs; early stopping can end it sooner.
-- The trained models are saved in `Saved_Models/`. To evaluate them again without training, run the same
-  command with `configs/pretrained.py` instead of `configs/experiment.py`. For the models of another
-  experiment, also set `GPVAE_BASE_CONFIG` to its config file, e.g. `GPVAE_BASE_CONFIG=full_training.py`.
-  The evaluation includes the corrected denormalisation (see [Evaluation](#5-evaluation)), so it gives the
-  values of the revised tables.
-- Other settings files and options are described in [Running](#9-running).
+- The trained models are saved in `Saved_Models/`. To evaluate them again without training, use
+  `run=pretrained` instead of `run=experiment`. For the models of another experiment, add
+  `experiment.must_always_train_from_scratch=false` to its command, e.g.
+  `run=full_training experiment.must_always_train_from_scratch=false`. The evaluation includes the corrected
+  denormalisation (see [Evaluation](#5-evaluation)), so it gives the values of the revised tables.
+- Other options are described in [Running](#9-running).
 
 The run writes the outputs described in [Outputs](#10-outputs):
 
@@ -214,36 +186,35 @@ The run writes the outputs described in [Outputs](#10-outputs):
 
 ### One config per experiment
 
-Each model is fitted to one video, so every experiment is run once per video (`GPVAE_VIDEO`, see
-[step 3](#3-get-the-data)). Unless the table says otherwise, run it for the nine combinations (default
-`GPVAE_MODELS` and `GPVAE_ENCODERS`) and once more for MSVQ-VAE (`GPVAE_MODELS=MSVQ_VAE GPVAE_ENCODERS=MSVQEnc`).
-The commands are for Linux / macOS / Git Bash; in PowerShell, set the same variables with `$env:NAME = "value"`
-as in [step 5](#5-train-and-evaluate).
+Each model is fitted to one video, so every experiment is run once per video (`dataset=<video>` for C3VDv2,
+see [step 3](#3-get-the-data)). Unless the table says otherwise, run it for the nine combinations (the default
+models and encoders) and once more for MSVQ-VAE (`'experiment.models=[MSVQ_VAE]' 'experiment.encoders=[MSVQEnc]'`).
+Each command starts with `uv run python train.py`.
 
 | Experiment | Paper | Command | Epochs (max) |
 |---|---|---|---|
-| Full training: every frame is used for training | Tables 3, 4, 5, Figures 2, 5, 6, 7 | `GPVAE_VIDEO=<video> uv run python -m gpvae_endo run configs/full_training.py` | 500 |
-| Missing frames: 10 % of the frames held out | Section 5.2, Figures 3, 4, Table 8 | `GPVAE_VIDEO=<video> GPVAE_TEST_PERCENT=10 uv run python -m gpvae_endo run configs/experiment.py` | 500 |
-| Missing frames: 20, 40 or 60 % of the frames held out | Section 5.2, Figures 3, 4, Table 8 | `GPVAE_VIDEO=<video> GPVAE_TEST_PERCENT=<20, 40 or 60> GPVAE_EPOCHS=300 uv run python -m gpvae_endo run configs/experiment.py` | 300 |
-| Gap: 10 consecutive frames held out | Section 5.4, Figure 8 | `GPVAE_VIDEO=<video> uv run python -m gpvae_endo run configs/gap.py` | 300 |
-| Latent dimension 8, 16, 32, 64, 128 (256 is full training) | Section 5.5, Figures 9, 10 | `GPVAE_VIDEO=<video> GPVAE_LATENT_DIM=<dim> uv run python -m gpvae_endo run configs/latent_dim.py` | 300 |
-| Masking ablation: trained without the mask (`VAE`, `GPVAE_HPA`, `GPVAE_SPA` with `EndoVAEEnc` only) | Section 4.4, Appendix C, Table 7 | `GPVAE_VIDEO=<video> uv run python -m gpvae_endo run configs/no_mask.py` | 500 |
+| Full training: every frame is used for training | Tables 3, 4, 5, Figures 2, 5, 6, 7 | `dataset=<video> run=full_training` | 500 |
+| Missing frames: 10 % of the frames held out | Section 5.2, Figures 3, 4, Table 8 | `dataset=<video> run=experiment data.percentage_for_test=10` | 500 |
+| Missing frames: 20, 40 or 60 % of the frames held out | Section 5.2, Figures 3, 4, Table 8 | `dataset=<video> run=experiment data.percentage_for_test=<20, 40 or 60> experiment.epochs=300` | 300 |
+| Gap: 10 consecutive frames held out | Section 5.4, Figure 8 | `dataset=<video> run=gap` | 300 |
+| Latent dimension 8, 16, 32, 64, 128 (256 is full training) | Section 5.5, Figures 9, 10 | `dataset=<video> run=latent_dim experiment.latent_dim=<dim>` | 300 |
+| Masking ablation: trained without the mask (`VAE`, `GPVAE_HPA`, `GPVAE_SPA` with `EndoVAEEnc` only) | Section 4.4, Appendix C, Table 7 | `dataset=<video> run=no_mask` | 500 |
 | VAE latent interpolation baseline | Appendix D, Table 8 | No extra run: it uses the `VAE` models of the missing-frames experiment of the same split | as that split |
-| Kvasir-Capsule: 20 % of the frames held out | Appendix E, Tables 9, 10, Figure 11 | `GPVAE_VIDEO=kvasir_<id> uv run python -m gpvae_endo run configs/experiment.py` | 500 |
+| Kvasir-Capsule: 20 % of the frames held out | Appendix E, Tables 9, 10, Figure 11 | `data.substring_filter=kvasir_<id> run=experiment` | 500 |
 
 All rows except the last use the nine C3VDv2 videos.
 
-- **Epochs.** Each config uses the number of epochs of the paper as its default (500 for `experiment.py`,
-  `full_training.py` and `no_mask.py`; 300 for `gap.py` and `latent_dim.py`). `GPVAE_EPOCHS` overrides it, as in
-  the 20/40/60 % row above, or `GPVAE_EPOCHS=3` for the [smoke test](#4-smoke-test-a-few-minutes). Early
-  stopping (patience 25) is only active in the second half of the epochs, so a run may stop sooner.
-- **Seeds.** Every run uses seed 42 (`GPVAE_SEED`). The held-out frames are drawn with a fixed random state, so
+- **Epochs.** Each `run=` uses the number of epochs of the paper (500 for `experiment`, `full_training` and
+  `no_mask`; 300 for `gap` and `latent_dim`). `experiment.epochs=` overrides it, as in the 20/40/60 % row above.
+  Early stopping (patience 25) is only active in the second half of the epochs, so a run may stop sooner.
+- **Latent dimension.** Always give `experiment.latent_dim=` with `run=latent_dim`; without it the run uses 256.
+- **Seeds.** Every run uses seed 42 (`data.seed`). The held-out frames are drawn with a fixed random state, so
   they are the same for every seed and every model. As stated in the paper (Section 5.5), runs of the
   latent-dimension study whose training failed were repeated, with a different seed if needed
-  (`GPVAE_SEED=<seed>`).
-- **Evaluation only.** To evaluate trained models again, use `configs/pretrained.py` with `GPVAE_BASE_CONFIG`
-  set to the experiment's config file, e.g. `GPVAE_BASE_CONFIG=full_training.py` (the default is
-  `experiment.py`).
+  (`data.seed=<seed>`).
+- **Evaluation only.** To evaluate trained models again, add `experiment.must_always_train_from_scratch=false`
+  to the experiment's command, e.g. `dataset=<video> run=full_training experiment.must_always_train_from_scratch=false`
+  (`run=pretrained` is the short form for `run=experiment`).
 
 ### From runs to tables and figures
 
@@ -291,7 +262,7 @@ folders of the machine they were written on; pass your own folders with their co
 ### Generative model
 
 A video is a set of frames $y_1, \dots, y_N$ with frame numbers $x_1, \dots, x_N$. Each frame has a latent
-vector $z_i \in \mathbb{R}^Q$ ($Q$ = `LATENT_DIM`, 256 by default).
+vector $z_i \in \mathbb{R}^Q$ ($Q$ = `experiment.latent_dim`, 256 by default).
 
 <p align="center">
   <img src="docs/figures/model.jpg" alt="Encoder q(Z|Y) maps frames to latent points z_i, which follow a GP over their timestamps t_i; decoder p(Y|Z) maps them back to frames" width="750">
@@ -326,11 +297,11 @@ with $z$ drawn by the reparameterisation trick.
 
 - $\text{MSE}_M$ is the squared error summed over valid pixels only, divided by the number of valid pixels.
   The mask $M$ marks specular highlights and other artefacts as invalid (see [Data](#3-data)).
-- LPIPS uses the VGG backbone. Both images are bilinearly resized to `LPIPS_RES` (256) first.
-- The weights are `LOSS_WEIGHTS` = {mse 4, lpips 2, kl 1}. An optional PatchGAN term on the decoder output
+- LPIPS uses the VGG backbone. Both images are bilinearly resized to `training.lpips_res` (256) first.
+- The weights are `training.loss_weights` = {mse 4, lpips 2, kl 1}. An optional PatchGAN term on the decoder output
   exists, but it is off (`MUST_USE_DECODER_GAN = False`).
-- $\beta(t)$ is 0 for the first `WARMUP_EPOCHS` (50) epochs. It then ramps linearly to its maximum
-  (`max_beta`) over `RAMP_EPOCHS` (50) epochs.
+- $\beta(t)$ is 0 for the first `training.warmup_epochs` (50) epochs. It then ramps linearly to its maximum
+  (`max_beta`) over `training.ramp_epochs` (50) epochs.
 
 The models differ only in the KL term. `VAEModel.compute_kl_term` is the hook each subclass overrides.
 
@@ -338,7 +309,7 @@ The models differ only in the KL term. `VAEModel.compute_kl_term` is the hook ea
 |---|---|---|
 | `VAE` | $\text{KL}(q(z_i) \,\Vert\, \mathcal{N}(0, I))$, summed over $Q$, averaged over the batch | $O(bQ)$ |
 | `GPVAE_Casale` | Exact $\text{KL}(q(Z) \,\Vert\, \mathcal{N}(0, K_{xx}))$ over all $N$ training frames (Casale et al. 2018). Re-encodes every frame at each step | $O(N^3 + NQ)$ |
-| `GPVAE_HPA` | Neighbour-block approximation (Shi et al. 2025). For each batch frame $i$, take the block $B_i$ = {$i$ and its $H$ nearest frames in time}, `NR_OF_NEIGHBOURS` = 50. The KL is between $q(Z_{B_i})$ and the GP prior restricted to $B_i$, divided by the block size | $O(b H^3)$ |
+| `GPVAE_HPA` | Neighbour-block approximation (Shi et al. 2025). For each batch frame $i$, take the block $B_i$ = {$i$ and its $H$ nearest frames in time}, `experiment.nr_of_neighbours` = 50. The KL is between $q(Z_{B_i})$ and the GP prior restricted to $B_i$, divided by the block size | $O(b H^3)$ |
 | `GPVAE_SPA` | Neighbour conditional. The KL is between $q(z_i)$ and the GP conditional $p(z_i \mid z_{\text{nb}(i)}) = \mathcal{N}(\alpha_i^\top z_{\text{nb}(i)}, v_i)$, scaled by $N/b$ | $O(b H^3)$ |
 | `MSVQ_VAE` | No KL. A multi-scale vector-quantised autoencoder with an EMA codebook and a commitment loss. It serves as a non-GP baseline | — |
 
@@ -391,7 +362,7 @@ flowchart LR
 
 `gpvae_endo/pipeline.py:run` carries out one experiment. It reads the config, opens a tee'd log, seeds the
 RNGs and checks for a GPU. It then loads and splits the video and loops over every combination that
-`ALLOWED_PAIRS_PER_MODEL` permits. Each combination is built, trained (or loaded from `Saved_Models/`),
+`experiment.allowed_pairs_per_model` permits. Each combination is built, trained (or loaded from `Saved_Models/`),
 saved, evaluated and summarised. All rows go into one table that is prepended to
 `Experiment_Summaries.txt`.
 
@@ -419,8 +390,8 @@ The encoder input is a batch of frames in `(B, H, W, C)` layout. Every encoder o
 |---|---|---|---|
 | `EndoVAEEnc` | `networks/endovae.py:EndoVAEEncoder` | Stride-2 4×4 conv + ReLU stack: 336→168→84→42→21 px, channels 32→64→128→256 (stops at the 256-channel cap). Flattened (256·21·21 = 112,896) → `Linear` → 2Q | All |
 | `GastroEnc` | `networks/vit.py:GastronetViTEncoder` | ViT-B/14 pretrained on GastroNet-5M (Boers et al. 2024; `dinov2_base.pth`, see [Pretrained weights](#2-pretrained-weights)). Input resized to 224 px; the 768-d CLS feature goes to an MLP head 768→1024→512→512→2Q (GELU, dropout 0.1) | Head only. The backbone is frozen, so its features are computed once for all frames and cached (`backbone_feats`) |
-| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters (`LORA_LR` = 1e-5) |
-| `CNNEnc` | `networks/cnn.py:CNNEncoder` | Generic conv encoder that downsamples until the feature map is `MIN_SPATIAL` (8) | All |
+| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters (`training.lora_lr` = 1e-5) |
+| `CNNEnc` | `networks/cnn.py:CNNEncoder` | Generic conv encoder that downsamples until the feature map is `training.min_spatial` (8) | All |
 | `MSVQEnc` | `networks/msvq.py:MSVQEncoder` | Multi-scale conv blocks (3×3, 5×5 and 7×7 branches). `MSVQ_VAE` only | All |
 
 ### Decoders
@@ -432,8 +403,8 @@ The encoder input is a batch of frames in `(B, H, W, C)` layout. Every encoder o
 | `MSVQDec` | `networks/msvq.py:MSVQDecoder` | Decoder of the quantised feature map. `MSVQ_VAE` only |
 
 In `MSVQ_VAE` the encoder's feature map is flattened and mapped by a linear layer to a latent vector of
-size `LATENT_DIM`. A second linear layer maps it back to a feature map, which is quantised against an
-EMA-updated codebook of `CODEBOOK_SIZE` (256) entries before decoding. Its loss is
+size `experiment.latent_dim`. A second linear layer maps it back to a feature map, which is quantised against an
+EMA-updated codebook of `experiment.codebook_size` (256) entries before decoding. Its loss is
 5 · masked MSE + 2 · LPIPS + 0.25 · commitment loss, with weights fixed in `models/msvq_vae.py`. It always
 trains with batch size 8.
 
@@ -465,9 +436,9 @@ Each video is one NPZ file, `Data/<video> 336 X Ym01sGM.npz`:
   It reads frames A..B (0-based, inclusive). Frames are resized so the shorter side is 336 px (Lanczos)
   and centre-cropped. The mask and normalisation come from `scripts/prepare_dataset.py`. At most
   `--max-frames` (2,000) frames are used.
-- `scripts/prepare_dataset.py`: the folder-of-PNGs path, driven by `IMG_SRC_FOLDER`,
-  `SUBSTRING_FILTER` and `RESOLUTION` in `config_endo.py`. It writes three normalisations; training reads
-  only `Ym01sGM`.
+- `scripts/prepare_dataset.py`: the folder-of-PNGs path, driven by `paths.img_src_folder`,
+  `data.substring_filter` and `data.resolution` (the defaults in `gpvae_endo/config.py`). It writes three
+  normalisations; training reads only `Ym01sGM`.
 
 The mask is the union of the enabled detectors (DUCK-Net speculars by default; banding, blur, threshold
 specular and over-exposure detectors exist but are switched off). Mask previews go to `Resulting_Masks/`.
@@ -478,10 +449,10 @@ twice. The second column of the figure in [Evaluation](#5-evaluation) shows the 
 
 ### Train/test split (`data/dataset.py:split_frames`)
 
-- Default: `PERCENTAGE_FOR_TEST` (20 %) of the frames, drawn at random with a fixed `random_state=42`, so
+- Default: `data.percentage_for_test` (20 %) of the frames, drawn at random with a fixed `random_state=42`, so
   the test frames are the same for every seed.
-- `MUST_USE_GAP_FOR_TEST`: instead, a contiguous block of `GAP_SIZE` frames in the middle of the video.
-- `PERCENTAGE_FOR_TAIL`: additionally holds out the last part of the video (extrapolation).
+- `data.must_use_gap_for_test`: instead, a contiguous block of `data.gap_size` frames in the middle of the video.
+- `data.percentage_for_tail`: additionally holds out the last part of the video (extrapolation).
 
 Both sets are sorted by frame number. The models see raw frame numbers unless `USE_X_SCALING = True`.
 
@@ -492,18 +463,18 @@ Both sets are sorted by frame number. The models see raw frame numbers unless `U
 `training/loop.py:train_vae` trains `VAE`, `GPVAE_*`; `training/msvq_loop.py:train_msvq` trains
 `MSVQ_VAE`. Each epoch:
 
-1. Shuffle the training frames. For each mini-batch (`BATCH_SIZE`, 64):
+1. Shuffle the training frames. For each mini-batch (`experiment.batch_size`, 64):
    1. encode, sample $z$, decode;
    2. compute the loss (`compute_total_loss`);
    3. back-propagate and clip the gradient norm to 1.0 (encoder, decoder and GP hyper-parameters);
    4. take an Adam step. A batch with a non-finite loss is skipped.
 2. Record the epoch means of every loss component and log one line with the losses, β, the learning rate
    and, for GP models, the current ℓ, s and σ²ₙ.
-3. Early stopping: `EARLY_STOPPING_PATIENCE` (25) epochs without improvement, checked only after
-   `EARLY_STOPPING_START_FRACTION` (50 %) of the epochs. Then step the LR schedule.
+3. Early stopping: `training.early_stopping_patience` (25) epochs without improvement, checked only after
+   `training.early_stopping_start_fraction` (50 %) of the epochs. Then step the LR schedule.
 
-**Optimiser and schedule.** Adam with learning rate `LEARNING_RATE` (1e-3). The GP hyper-parameters get
-10× that rate. The LR warms up linearly from 0.1× to 1× over `WARMUP_EPOCHS`, then decays with a cosine
+**Optimiser and schedule.** Adam with learning rate `experiment.learning_rate` (1e-3). The GP hyper-parameters get
+10× that rate. The LR warms up linearly from 0.1× to 1× over `training.warmup_epochs`, then decays with a cosine
 schedule to 1e-5.
 
 **Frozen ViT cache.** For `GastroEnc`, the backbone runs once over all frames at construction. Training
@@ -515,11 +486,11 @@ epochs have a lower loss only because β is lower. If training stops before β r
 epoch is kept. Afterwards every training frame is encoded once more. The means become `model.Z` /
 `model.mu_all`, and the GP regression in `time_encode` conditions on them.
 
-**Checkpointing** (`training/checkpoint.py`, enabled with `--checkpoint`). The loop saves its full state
+**Checkpointing** (`training/checkpoint.py`, enabled with `checkpoint.enabled=true`). The loop saves its full state
 at epoch boundaries: weights (loaded back *into* the existing modules, because the optimiser holds
 references to them), optimiser, both LR schedulers, early-stopping tracker, best-epoch snapshot, loss
-histories and every RNG state. A save happens every `--checkpoint-interval` seconds (900) and when the
-next epoch would end within `--deadline-margin` seconds of the job's time limit (read from
+histories and every RNG state. A save happens every `checkpoint.interval_s` seconds (900) and when the
+next epoch would end within `checkpoint.deadline_margin_s` seconds of the job's time limit (read from
 `SLURM_JOB_END_TIME` when the run is a Slurm job; without it there is no time limit). In the second case the
 process exits with code **85** ("saved, run me again"). A resumed run is bit-identical to an uninterrupted
 one. Writes are atomic. Resuming refuses a checkpoint whose settings fingerprint differs from the current
@@ -552,7 +523,7 @@ the held-out frames. Its level depends on the learned kernel hyper-parameters, s
 configuration, not across configurations.*
 
 Metrics (`evaluation/metrics.py`) are computed on frames denormalised to RGB in [0, 1]. With
-`MUST_USE_MASK`, they cover only the valid pixels.
+`data.must_use_mask`, they cover only the valid pixels.
 
 The denormalisation of a batch of frames was corrected in the revision of the paper: before, only the first
 three pixel columns of each frame were restored and the rest stayed at zero, which changed RMSE, PSNR, SSIM and
@@ -573,7 +544,7 @@ Each model also gets the following outputs:
 - the GP posterior per latent dimension with its uncertainty band;
 - the prior covariance (optional);
 - comparison images and a side-by-side MP4 (original | original with mask | reconstruction);
-- every reconstructed frame as a PNG (`MUST_RECONSTRUCT_ALL`).
+- every reconstructed frame as a PNG (`evaluation.must_reconstruct_all`).
 
 <p align="center">
   <img src="docs/figures/reconstructions.jpg" alt="Frame 50 of each of the nine C3VD videos: original, masked frame (mask in blue), VAE reconstruction, GPVAE-HPA reconstruction, and their difference map with a magnified 64x64 region" width="650">
@@ -592,10 +563,12 @@ initialisation of the next model in the same run.
 ## 6. Code layout
 
 ```
+train.py                       command line (Hydra): python train.py dataset=<video> [key=value ...]
+conf/                          Hydra config groups: machine/local, dataset/ (the 9 C3VD videos), run/ (experiment, pretrained)
 gpvae_endo/                    the package
-  __main__.py, cli.py          command line: python -m gpvae_endo run [config] [--checkpoint ...]
+  cli.py                       runs one experiment and turns the outcome into an exit code
   pipeline.py                  one experiment run, end to end
-  config.py                    ExperimentConfig / ModelSettings, read from Python config files
+  config.py                    every setting and its default (the typed schema for conf/)
   paths.py                     output folders (created on demand), weights folder lookup
   data/dataset.py              NPZ loading, train/test split, frame-number scaling
   networks/                    endovae.py, cnn.py, vit.py + lora.py, msvq.py, gan.py, blocks.py,
@@ -608,17 +581,6 @@ gpvae_endo/                    the package
   viz/                         training curves, latents, GP posterior, image comparisons, videos
   reporting/summary.py         the Experiment_Summaries table
   utils/                       device check, seeding/RNG state, Tee logging, atomic writes
-config_endo.py                 base settings
-configs/config_c*.py           one settings file per C3VD video
-configs/experiment.py          run settings: config_endo.py + 500 epochs, 20 % test frames; video/models/encoders/
-                               seed/epochs/test % from GPVAE_* environment variables (missing frames, Kvasir)
-configs/full_training.py       experiment.py with every frame used for training, 500 epochs
-configs/gap.py                 experiment.py with a 10-frame gap held out instead of random frames, 300 epochs
-configs/latent_dim.py          full_training.py at latent size GPVAE_LATENT_DIM, 300 epochs
-configs/no_mask.py             full_training.py without the valid-pixel mask, EndoVAEEnc only
-configs/pretrained.py          one of the configs above (GPVAE_BASE_CONFIG, default experiment.py), but loads the
-                               models in Saved_Models/ (evaluate again, no training)
-Latent_Space_Discovery.py      alternative entry point; wraps gpvae_endo.pipeline.run
 scripts/                       make_npz.py, prepare_dataset.py, parse_experiment_summaries.py,
                                utils/ (one-off analysis and plotting scripts)
 docs/figures/                  figures from the paper, used in this README
@@ -629,20 +591,28 @@ tests/                         pytest suite
 
 ## 7. Configuration
 
-Settings are plain Python modules; every `UPPER_CASE` name is a setting. `config.py` turns them into two
-frozen dataclasses:
+All settings and their defaults are in `gpvae_endo/config.py`. Change any of them on the command line:
 
-- **`ExperimentConfig`** is read from the file passed on the command line (default `config_endo.py`). It
-  holds the video (`SUBSTRING_FILTER`, `RESOLUTION`), the models, encoders and decoders to train plus
-  `ALLOWED_PAIRS_PER_MODEL`, `EPOCHS`, `LATENT_DIM`, `BATCH_SIZE`, `LEARNING_RATE`, `KERNEL`,
-  `NR_OF_NEIGHBOURS`, the split, the folders, the metric and plot switches, and `SEED`.
-- **`ModelSettings`** is **always read from `config_endo.py`**, whatever file is passed. It holds the loss
-  weights, warm-up and ramp, LPIPS resolution, early stopping, LoRA, GAN and `USE_X_SCALING`. A run config
-  that sets one of these to a different value gets a printed `WARNING ... ignored`.
+```bash
+uv run python train.py experiment.epochs=50 data.seed=7
+uv run python train.py 'experiment.models=[VAE]' 'experiment.encoders=[EndoVAEEnc]'
+```
 
-`config_endo.py` has two blocks selected by `is_on_HPC`: full runs (500 epochs, batch 64, LPIPS at 256 px)
-and quick local tests (100 epochs, batch 8, LPIPS at 32 px). Config files seed the RNGs when executed, so
-they are read before the run seeds them with `SEED`.
+Ready-made settings in `conf/` can be combined:
+
+| Option | Use it for |
+|---|---|
+| `dataset=<video>` | one of the 9 C3VD videos (300 epochs) |
+| `run=experiment` | the paper's 9 combinations (`VAE`, `GPVAE_HPA`, `GPVAE_SPA` × 3 encoders) |
+| `run=pretrained` | the same, but evaluate the models already in `Saved_Models/` instead of training |
+| `run=full_training`, `gap`, `latent_dim`, `no_mask` | the other paper experiments (see [Reproducing the paper](#reproducing-the-paper)) |
+| `machine=local` | quick tests on a laptop (100 epochs, batch 8, smaller LPIPS) |
+
+For example, `uv run python train.py dataset=c1_descending_t1_v2 run=experiment`.
+
+- Command-line values win over the options above.
+- Add `--cfg job` to print the settings without running.
+- Each run saves its settings in `Logs/hydra/`.
 
 Weights are looked up in `weights/`, then `Models/Weights/`. `dinov2_base.pth` (for `GastroEnc` and
 `GaLoRaEnc`) is the public GastroNet-5M ViT of Boers et al. (2024); where to download it is in
@@ -674,18 +644,25 @@ Both are public; the download links are in [Pretrained weights](#2-pretrained-we
 ## 9. Running
 
 ```bash
-uv run python -m gpvae_endo run                                        # config_endo.py
-uv run python -m gpvae_endo run configs/config_c1_descending_t1_v2.py  # a specific config
-uv run python -m gpvae_endo run configs/<file>.py --checkpoint         # with checkpoint/resume
-uv run python Latent_Space_Discovery.py --config configs/<file>.py     # alternative entry point, same thing
+uv run python train.py                                                      # default settings
+uv run python train.py dataset=c1_descending_t1_v2                          # one video
+uv run python train.py dataset=c1_descending_t1_v2 run=experiment           # the paper's 9 combinations
+uv run python train.py dataset=c1_descending_t1_v2 run=pretrained           # evaluate saved models again
+uv run python train.py dataset=c1_descending_t1_v2 machine=local            # quick laptop settings
+uv run python train.py dataset=c1_descending_t1_v2 checkpoint.enabled=true  # with checkpoint/resume
+uv run python train.py dataset=c1_descending_t1_v2 'experiment.models=[VAE,GPVAE_HPA]' \
+    'experiment.encoders=[EndoVAEEnc]' experiment.epochs=5                  # small smoke run
+uv run python train.py dataset=c1_descending_t1_v2 --cfg job                # print the config, do not run
 ```
 
-| Option | Default | Meaning |
+Overrides are `key=value` with no spaces around `=`. Quote lists so the shell leaves the brackets alone.
+
+| Checkpoint option | Default | Meaning |
 |---|---|---|
-| `--checkpoint` | off | Save training state and resume from `Saved_Models/<model>.ckpt.pt` |
-| `--checkpoint-interval S` | 900 | Seconds between checkpoints |
-| `--deadline-margin S` | 600 | Stop and exit 85 this many seconds before the job's time limit (`SLURM_JOB_END_TIME`, if set) |
-| `--stop-after-epochs N` | — | Testing: save and exit 85 after N epochs |
+| `checkpoint.enabled` | `false` | Save training state and resume from `Saved_Models/<model>.ckpt.pt` |
+| `checkpoint.interval_s` | 900 | Seconds between checkpoints |
+| `checkpoint.deadline_margin_s` | 600 | Stop and exit 85 this many seconds before the job's time limit (`SLURM_JOB_END_TIME`, if set) |
+| `checkpoint.stop_after_epochs` | `null` | Testing: save and exit 85 after N epochs |
 
 Exit codes: 0 = done, 85 = checkpoint saved (run again to continue), 1 = no GPU, other = error.
 
@@ -700,12 +677,12 @@ All outputs are written relative to the working directory.
 | Path | Content |
 |---|---|
 | `Experiment_Summaries.txt` | One table per run, newest first: a row per model with every metric, training time and epochs |
-| `Logs/` | Full stdout of each run |
-| `Saved_Models/*.pth` | Trained models (`state_dict_full`: networks, GP state, latents, loss histories). Reused when `MUST_ALWAYS_TRAIN_FROM_SCRATCH = False` |
-| `Saved_Models/*.ckpt.pt` | Training checkpoints (`--checkpoint`) |
+| `Logs/` | Full stdout of each run; `Logs/hydra/` holds each run's composed config |
+| `Saved_Models/*.pth` | Trained models (`state_dict_full`: networks, GP state, latents, loss histories). Reused when `experiment.must_always_train_from_scratch=false` |
+| `Saved_Models/*.ckpt.pt` | Training checkpoints (`checkpoint.enabled=true`) |
 | `Pics/` | Loss curves, RMSE per frame, latent plots, GP posterior and covariance plots |
 | `Debug/<video>/` | Comparison images and the side-by-side MP4 |
-| `Recon/<video>/Frames/` | Every reconstructed frame as a PNG (`C:/Endo/Recon/` when `is_on_HPC = False`) |
+| `Recon/<video>/Frames/` | Every reconstructed frame as a PNG |
 
 `scripts/parse_experiment_summaries.py` turns the summary tables into CSV.
 
@@ -725,7 +702,7 @@ uv run pytest                  # + the two ViT cases (needs dinov2_base.pth, ~6 
 | `tests/test_hpa_kl.py` | The closed-form HPA block KL against a per-dimension reference computation |
 | `tests/test_metrics.py` | Denormalisation and metrics |
 | `tests/test_device.py` | The missing-GPU check and `GPVAE_ALLOW_CPU` |
-| `tests/test_experiment_config.py` | `configs/experiment.py`: defaults, environment variables, rejected typos |
+| `tests/test_experiment_config.py` | The Hydra config: defaults, dataset files, paper experiments, overrides, rejected typos |
 
 ---
 

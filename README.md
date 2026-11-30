@@ -92,28 +92,16 @@ Each video becomes one data file, `Data/<video> 336 X Ym01sGM.npz`, made with `s
   ```
 
 - **Kvasir-Capsule:** download the videos from [the Kvasir-Capsule dataset](https://osf.io/dv2ag/). Each of
-  the 9 videos uses its longest "Normal clean mucosa" segment, whole (0-based video frame numbers,
-  first and last included), except `7ad22d50ebaf4596`, which uses its first 1,001 frames*:
+  the 9 videos uses its first 1,001 frames, 0 to 1000 (0-based video frame numbers, first and last
+  included), so every video is made with `--first 0 --last 1000`.
 
-  | Video | `--first` | `--last` |
-  |---|---|---|
-  | `df6b47bafe5143f5` | 2479 | 2883 |
-  | `4560e83f9afc4685` | 6502 | 7209 |
-  | `fe5d372e43f94f68` | 2250 | 2781 |
-  | `d7a271f233ba4a40` | 10808 | 11175 |
-  | `07c1fa15a20a4398` | 1353 | 1765 |
-  | `3c8d5f0b90d7475d` | 10923 | 11427 |
-  | `0728084c8da942d9` | 22803 | 23237 |
-  | `7ad22d50ebaf4596`* | 0 | 1000 |
-  | `b2134f4a6f864613` | 3771 | 4167 |
-
-  \* The included data file `Data/kvasir/kvasir_7ad22d50ebaf4596 336 X Ym01sGM.npz` holds these frames but
+  The included data file `Data/kvasir/kvasir_7ad22d50ebaf4596 336 X Ym01sGM.npz` holds these frames but
   numbers them 1000-2000; a file made with `make_npz.py` numbers them 0-1000.
 
   For example:
 
   ```bash
-  uv run python scripts/make_npz.py --video df6b47bafe5143f5.mp4 --first 2479 --last 2883 --name kvasir_df6b47bafe5143f5 --out Data
+  uv run python scripts/make_npz.py --video df6b47bafe5143f5.mp4 --first 0 --last 1000 --name kvasir_df6b47bafe5143f5 --out Data
   ```
 
 The script also computes the valid-pixel mask with DUCK-Net: pixels with a specular probability above 0.1 or a

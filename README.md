@@ -160,14 +160,13 @@ uv run python train.py dataset=c1_descending_t1_v2 run=experiment 'experiment.mo
 - The trained models are saved in `Saved_Models/`. To evaluate them again without training, use
   `run=pretrained` instead of `run=experiment`. For the models of another experiment, add
   `experiment.must_always_train_from_scratch=false` to its command, e.g.
-  `run=full_training experiment.must_always_train_from_scratch=false`. The evaluation includes the corrected
-  denormalisation (see [Evaluation](#5-evaluation)), so it gives the values of the revised tables.
+  `run=full_training experiment.must_always_train_from_scratch=false`.
 - Other options are described in [Running](#9-running).
 
 The run writes the outputs described in [Outputs](#10-outputs):
 
 - every metric per model, in `Experiment_Summaries.txt`;
-- comparison images and a side-by-side video, in `Debug/`;
+- comparison images and a comparison video, in `Debug/`;
 - every reconstructed frame, in `Recon/`;
 - latent and GP plots, in `Pics/`.
 
@@ -269,13 +268,13 @@ couples the latents of neighbouring frames; the decoder maps the latents back to
 | Prior, `VAE` | $p(z_i) = \mathcal{N}(0, I)$, independent across frames |
 | Prior, GP-VAE models | For each latent dimension $q$ independently, $Z_{:,q} \mid x \sim \mathcal{N}(0, K_{xx} + \sigma_n^2 I)$ |
 
-The GP kernel is a scaled Cauchy kernel over raw frame numbers (`KERNEL = 'CAUCHY'`):
+The GP kernel is a scaled Cauchy kernel over raw frame numbers (`experiment.kernel=CAUCHY`):
 
 $$k(x, x') = s \cdot \frac{1}{1 + (x - x')^2 / \ell^2}$$
 
 Its hyper-parameters are learned with the networks, inside hard bounds (`gpvae_endo/gp/gp.py`): lengthscale
 $\ell \in [1, 30]$ frames, output scale $s \in [0.5, 10]$, noise $\sigma_n^2 \in [10^{-3}, 1]$. With
-`USE_X_SCALING = True` the frame numbers are min-max scaled to [0, 1] and the lengthscale bounds become
+`data.use_x_scaling=true` the frame numbers are min-max scaled to [0, 1] and the lengthscale bounds become
 [0.025, 2]. RBF and Matérn kernels are also available.
 
 ### Objective
@@ -290,7 +289,7 @@ with $z$ drawn by the reparameterisation trick.
   The mask $M$ marks specular highlights and other artefacts as invalid (see [Data](#3-data)).
 - LPIPS uses the VGG backbone. Both images are bilinearly resized to `training.lpips_res` (256) first.
 - The weights are `training.loss_weights` = {mse 4, lpips 2, kl 1}. An optional PatchGAN term on the decoder output
-  exists, but it is off (`MUST_USE_DECODER_GAN = False`).
+  exists, but it is off (`training.gan.enabled=false`).
 - $\beta(t)$ is 0 for the first `training.warmup_epochs` (50) epochs. It then ramps linearly to its maximum
   (`max_beta`) over `training.ramp_epochs` (50) epochs.
 
@@ -381,7 +380,7 @@ The encoder input is a batch of frames in `(B, H, W, C)` layout. Every encoder o
 |---|---|---|---|
 | `EndoVAEEnc` | `networks/endovae.py:EndoVAEEncoder` | Stride-2 4×4 conv + ReLU stack: 336→168→84→42→21 px, channels 32→64→128→256 (stops at the 256-channel cap). Flattened (256·21·21 = 112,896) → `Linear` → 2Q | All |
 | `GastroEnc` | `networks/vit.py:GastronetViTEncoder` | ViT-B/14 pretrained on GastroNet-5M (Boers et al. 2024; `dinov2_base.pth`, see [Pretrained weights](#2-pretrained-weights)). Input resized to 224 px; the 768-d CLS feature goes to an MLP head 768→1024→512→512→2Q (GELU, dropout 0.1) | Head only. The backbone is frozen, so its features are computed once for all frames and cached (`backbone_feats`) |
-| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters (`training.lora_lr` = 1e-5) |
+| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters. LoRA LR `training.lora_lr` = 1e-5 for `VAE`; the GP-VAE models train the adapters at `experiment.learning_rate` (1e-3) |
 | `CNNEnc` | `networks/cnn.py:CNNEncoder` | Generic conv encoder that downsamples until the feature map is `training.min_spatial` (8) | All |
 | `MSVQEnc` | `networks/msvq.py:MSVQEncoder` | Multi-scale conv blocks (3×3, 5×5 and 7×7 branches). `MSVQ_VAE` only | All |
 
@@ -445,7 +444,7 @@ twice. The second column of the figure in [Evaluation](#5-evaluation) shows the 
 - `data.must_use_gap_for_test`: instead, a contiguous block of `data.gap_size` frames in the middle of the video.
 - `data.percentage_for_tail`: additionally holds out the last part of the video (extrapolation).
 
-Both sets are sorted by frame number. The models see raw frame numbers unless `USE_X_SCALING = True`.
+Both sets are sorted by frame number. The models see raw frame numbers unless `data.use_x_scaling=true`.
 
 ---
 
@@ -454,7 +453,8 @@ Both sets are sorted by frame number. The models see raw frame numbers unless `U
 `training/loop.py:train_vae` trains `VAE`, `GPVAE_*`; `training/msvq_loop.py:train_msvq` trains
 `MSVQ_VAE`. Each epoch:
 
-1. Shuffle the training frames. For each mini-batch (`experiment.batch_size`, 64):
+1. `GPVAE_HPA` and `GPVAE_SPA` only: encode every training frame once, without gradient, for the neighbour
+   blocks of the KL term. Then shuffle the training frames. For each mini-batch (`experiment.batch_size`, 64):
    1. encode, sample $z$, decode;
    2. compute the loss (`compute_total_loss`);
    3. back-propagate and clip the gradient norm to 1.0 (encoder, decoder and GP hyper-parameters);
@@ -514,7 +514,7 @@ the held-out frames. Its level depends on the learned kernel hyper-parameters, s
 configuration, not across configurations.*
 
 Metrics (`evaluation/metrics.py`) are computed on frames denormalised to RGB in [0, 1]. With
-`data.must_use_mask`, they cover only the valid pixels.
+`data.must_use_mask`, RMSE, SSIM and PSNR cover only the valid pixels; FID always uses the whole frames.
 
 The denormalisation of a batch of frames was corrected in the revision of the paper: before, only the first
 three pixel columns of each frame were restored and the rest stayed at zero, which changed RMSE, PSNR, SSIM and
@@ -534,7 +534,8 @@ Each model also gets the following outputs:
 - latent trajectories, with optional 2-D and PCA plots;
 - the GP posterior per latent dimension with its uncertainty band;
 - the prior covariance (optional);
-- comparison images and a side-by-side MP4 (original | original with mask | reconstruction);
+- comparison images and an MP4 with a 2 × 2 grid per frame (info panel, original, original with mask,
+  reconstruction);
 - every reconstructed frame as a PNG (`evaluation.must_reconstruct_all`).
 
 <p align="center">
@@ -555,7 +556,8 @@ initialisation of the next model in the same run.
 
 ```
 train.py                       command line (Hydra): python train.py dataset=<video> [key=value ...]
-conf/                          Hydra config groups: machine/local, dataset/ (the 9 C3VD videos), run/ (experiment, pretrained)
+conf/                          Hydra config groups: machine/local, dataset/ (the 9 C3VD videos), run/ (experiment,
+                               full_training, gap, latent_dim, no_mask, pretrained)
 gpvae_endo/                    the package
   cli.py                       runs one experiment and turns the outcome into an exit code
   pipeline.py                  one experiment run, end to end
@@ -575,6 +577,7 @@ gpvae_endo/                    the package
 scripts/                       make_npz.py, prepare_dataset.py, parse_experiment_summaries.py,
                                utils/ (one-off analysis and plotting scripts)
 docs/figures/                  figures from the paper, used in this README
+docs/review_scripts/           scripts used while reviewing the code (profiling, bug checks)
 tests/                         pytest suite
 ```
 
@@ -639,7 +642,8 @@ uv run python train.py                                                      # de
 uv run python train.py dataset=c1_descending_t1_v2                          # one video
 uv run python train.py dataset=c1_descending_t1_v2 run=experiment           # the paper's 9 combinations
 uv run python train.py dataset=c1_descending_t1_v2 run=pretrained           # evaluate saved models again
-uv run python train.py dataset=c1_descending_t1_v2 machine=local            # quick laptop settings
+uv run python train.py dataset=c1_descending_t1_v2 machine=local \
+    experiment.epochs=100                                                   # quick laptop settings
 uv run python train.py dataset=c1_descending_t1_v2 checkpoint.enabled=true  # with checkpoint/resume
 uv run python train.py dataset=c1_descending_t1_v2 'experiment.models=[VAE,GPVAE_HPA]' \
     'experiment.encoders=[EndoVAEEnc]' experiment.epochs=5                  # small smoke run
@@ -672,17 +676,18 @@ All outputs are written relative to the working directory.
 | `Saved_Models/*.pth` | Trained models (`state_dict_full`: networks, GP state, latents, loss histories). Reused when `experiment.must_always_train_from_scratch=false` |
 | `Saved_Models/*.ckpt.pt` | Training checkpoints (`checkpoint.enabled=true`) |
 | `Pics/` | Loss curves, RMSE per frame, latent plots, GP posterior and covariance plots |
-| `Debug/<video>/` | Comparison images and the side-by-side MP4 |
+| `Debug/<video>/` | Comparison images and the comparison MP4 |
 | `Recon/<video>/Frames/` | Every reconstructed frame as a PNG |
 
-`scripts/parse_experiment_summaries.py` turns the summary tables into CSV.
+`scripts/parse_experiment_summaries.py <path to Experiment_Summaries.txt>` parses the summary tables into
+Python variables and, with `--json <file>`, saves them as JSON.
 
 ---
 
 ## 11. Tests
 
 ```bash
-uv run pytest -m "not slow"    # ~2 min on a CPU
+uv run pytest -m "not slow"    # ~5 min on a CPU
 uv run pytest                  # + the two ViT cases (needs dinov2_base.pth, ~6 min more)
 ```
 

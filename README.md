@@ -64,14 +64,15 @@ retrained with the configs in [Reproducing the paper](#reproducing-the-paper) an
 
 ### 3. Get the data
 
-The experiments use 9 videos of C3VDv2 (paper, Table 2) and 9 videos of Kvasir-Capsule (paper, Appendix E).
+The experiments use 9 videos of C3VDv2 (paper, Table 2), 9 videos of Kvasir-Capsule (paper, Appendix E) and
+9 videos of HyperKvasir.
 `Data/` already holds one data file per dataset, stored with Git LFS (run `git lfs pull` after cloning):
 
 | File | Video |
 |---|---|
 | `Data/c3vd/c1_descending_t1_v2 336 X Ym01sGM.npz` | C3VDv2 `c1_descending_t1_v2` |
 | `Data/kvasir/kvasir_7ad22d50ebaf4596 336 X Ym01sGM.npz` | Kvasir-Capsule `7ad22d50ebaf4596` |
-| `Data/hyperkvasir/hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ 336 X Ym01sGM.npz` | a HyperKvasir video |
+| `Data/hyperkvasir/hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ 336 X Ym01sGM.npz` | HyperKvasir `b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed` |
 
 To run one of them, point `paths.folder_data` at its folder, e.g. `paths.folder_data=Data/c3vd`. For the other
 videos, download the datasets from their providers and make the data files as described below:
@@ -81,6 +82,8 @@ videos, download the datasets from their providers and make the data files as de
 | C3VDv2 | the frame folders of `c1_ascending_t1_v1`, `c1_descending_t1_v2`, `c1_descending_t2_v3`, `c1_rectum_t2_v2`, `c1_rectum_t4_v3`, `c1_transverse2_t1_v2`, `c2_cecum_t3_v2`, `c2_sigmoid_t2_v2`, `c2_transverse2_t1_v3` | the same names |
 | Kvasir-Capsule, mainly normal mucosa | `df6b47bafe5143f5.mp4`, `4560e83f9afc4685.mp4`, `fe5d372e43f94f68.mp4`, `d7a271f233ba4a40.mp4`, `07c1fa15a20a4398.mp4`, `3c8d5f0b90d7475d.mp4` | `kvasir_<file name without .mp4>`, e.g. `kvasir_df6b47bafe5143f5` |
 | Kvasir-Capsule, one lesion type each | `0728084c8da942d9.mp4`, `7ad22d50ebaf4596.mp4`, `b2134f4a6f864613.mp4` | `kvasir_0728084c8da942d9`, `kvasir_7ad22d50ebaf4596`, `kvasir_b2134f4a6f864613` |
+| HyperKvasir, polyps | `1ddbfddd-24e5-41cf-a3c3-bab8e92def55.avi`, `2a200509-e1d3-46bd-8ae7-7fb1a8491709.avi`, `b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed.avi`, `d711a386-407f-4200-a355-f14fd3f0af83.avi` | `hyperkvasir-camera_a_<file name without .avi>_` (with the final underscore), e.g. `hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_` |
+| HyperKvasir, quality of mucosal view (BBPS 2-3) | `31573497-b434-4c27-86ba-a53a65d5f9ce.avi`, `33143cb2-a5ef-4bab-b25e-148a8076e5dd.avi`, `4dd27426-9dce-4d8f-8d98-5baf4f5d0b68.avi`, `8ca9db2d-4ccc-4b15-bf80-60198b86b047.avi`, `dc7d389f-4c20-47d2-bf1b-1da475ef4a14.avi` | as above |
 
 Each video becomes one data file, `Data/<video> 336 X Ym01sGM.npz`, made with `scripts/make_npz.py`:
 
@@ -104,6 +107,23 @@ Each video becomes one data file, `Data/<video> 336 X Ym01sGM.npz`, made with `s
   uv run python scripts/make_npz.py --video df6b47bafe5143f5.mp4 --first 0 --last 1000 --name kvasir_df6b47bafe5143f5 --out Data
   ```
 
+- **HyperKvasir:** download the labeled videos from
+  [the HyperKvasir dataset](https://datasets.simula.no/hyper-kvasir/), or only these 9 from
+  [its OSF page](https://osf.io/mh9sj/) (`labeled-videos/lower-gi-tract/`, folders
+  `pathological-findings/polyps` and `quality-of-mucosal-view/BBPS-2-3`). Each data file has at most 2,000
+  frames, numbered from 0: 1,053 for `b2c2110b`, 1,402 for `dc7d389f`, 1,584 for `d711a386`, 1,649 for
+  `8ca9db2d` and 2,000 for the other five. 2,000 is also the script's default limit, so `--first` and `--last`
+  are not needed:
+
+  ```bash
+  uv run python scripts/make_npz.py --video b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed.avi --name hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ --out Data
+  ```
+
+  The HyperKvasir data files of our runs, including the one in `Data/hyperkvasir/`, were not made with
+  `make_npz.py` and have a larger mask. Besides more of the specular highlights, it leaves out most of the green
+  overlay box, the on-screen text and the black corners. `make_npz.py` has no step that masks these, so metrics
+  from a file made with it are not directly comparable with those of our runs.
+
 The script also computes the valid-pixel mask with DUCK-Net: pixels with a specular probability above 0.1 or a
 grayscale intensity above 225 are invalid, and the combined mask is dilated with a 5 × 5 kernel, twice (paper,
 Section 4.4). More about the data files is in [Data](#3-data).
@@ -125,6 +145,14 @@ uv run python train.py data.substring_filter=kvasir_7ad22d50ebaf4596 paths.folde
   'experiment.models=[VAE,GPVAE_HPA]' 'experiment.encoders=[EndoVAEEnc]' experiment.epochs=3
 ```
 
+And on the HyperKvasir data file (`Data/hyperkvasir`):
+
+```bash
+uv run python train.py data.substring_filter=hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ \
+  paths.folder_data=Data/hyperkvasir \
+  'experiment.models=[VAE,GPVAE_HPA]' 'experiment.encoders=[EndoVAEEnc]' experiment.epochs=3
+```
+
 - It passes when the run ends with exit code 0 and `Experiment_Summaries.txt` has a new table with one row per
   model. The metrics of a 3-epoch model mean nothing.
 - Add `GastroEnc` to `experiment.encoders` to also check the ViT weights, and run it once more with
@@ -132,6 +160,9 @@ uv run python train.py data.substring_filter=kvasir_7ad22d50ebaf4596 paths.folde
 - Delete `Saved_Models/` afterwards (or run the test in another folder): `run=pretrained` would otherwise
   load these 3-epoch models instead of training new ones.
 - Without a GPU the run stops with exit code 1. `GPVAE_ALLOW_CPU=1` runs it on the CPU, much more slowly.
+- On Windows, clone the repository into a short folder (e.g. `C:\gpvae`) or enable long paths. The output file
+  names contain the video name; for HyperKvasir, the path inside the repository alone is over 220 characters
+  long, and Windows allows 260 in total by default.
 - `uv run pytest -m "not slow"` checks the code without data or GPU (see [Tests](#11-tests)).
 
 ### 5. Train and evaluate
@@ -140,11 +171,12 @@ The paper compares ten models per video (paper, Table 1): the nine combinations 
 `GPVAE_SPA` × `EndoVAEEnc`, `GastroEnc`, `GaLoRaEnc`, plus the `MSVQ_VAE` baseline. The first command trains
 and evaluates the nine combinations on one video with `run=experiment` (500 epochs, 20 % of the frames held
 out as test frames, seed 42). Pick a C3VDv2 video with `dataset=`, one of the files in `conf/dataset/`, and any
-other video (e.g. Kvasir-Capsule) with `data.substring_filter=`:
+other video (e.g. Kvasir-Capsule or HyperKvasir) with `data.substring_filter=`:
 
 ```bash
 uv run python train.py dataset=c1_descending_t1_v2 run=experiment
 uv run python train.py data.substring_filter=kvasir_7ad22d50ebaf4596 run=experiment
+uv run python train.py data.substring_filter=hyperkvasir-camera_a_b2c2110b-4047-4b5f-aaa4-0e2cc4ace9ed_ run=experiment
 ```
 
 The tenth model, `MSVQ_VAE`, has its own encoder and decoder, so it gets a command of its own:
@@ -167,7 +199,7 @@ uv run python train.py dataset=c1_descending_t1_v2 run=experiment 'experiment.mo
 The run writes the outputs described in [Outputs](#10-outputs):
 
 - every metric per model, in `Experiment_Summaries.txt`;
-- comparison images and a side-by-side video, in `Debug/`;
+- comparison images and a video with the original next to the reconstruction, in `Debug/`;
 - every reconstructed frame, in `Recon/`;
 - latent and GP plots, in `Pics/`.
 
@@ -192,8 +224,9 @@ Each command starts with `uv run python train.py`.
 | Masking ablation: trained without the mask (`VAE`, `GPVAE_HPA`, `GPVAE_SPA` with `EndoVAEEnc` only) | Section 4.4, Appendix C, Table 7 | `dataset=<video> run=no_mask` | 500 |
 | VAE latent interpolation baseline | Appendix D, Table 8 | No extra run: it uses the `VAE` models of the missing-frames experiment of the same split | as that split |
 | Kvasir-Capsule: 20 % of the frames held out | Appendix E, Tables 9, 10, Figure 11 | `data.substring_filter=kvasir_<id> run=experiment` | 500 |
+| HyperKvasir: 20 % of the frames held out (the nine combinations only, without `MSVQ_VAE`) | — | `data.substring_filter=hyperkvasir-camera_a_<id>_ run=experiment` | 500 |
 
-All rows except the last use the nine C3VDv2 videos.
+All rows except the last two use the nine C3VDv2 videos.
 
 - **Epochs.** Each `run=` uses the number of epochs of the paper (500 for `experiment`, `full_training` and
   `no_mask`; 300 for `gap` and `latent_dim`). `experiment.epochs=` overrides it, as in the 20/40/60 % row above.
@@ -228,6 +261,7 @@ folders of the machine they were written on; pass your own folders with their co
 | Figure 8 | `scripts/utils/plot_latent_space_all_videos.py` |
 | Figures 9 and 10 | `scripts/utils/summarize_latent_dim_rmse.py` |
 | Figure 11 | the reconstructed frames in `Recon/` of the Kvasir-Capsule runs |
+| HyperKvasir results | the held-out columns (`*_te_im`, `*_te_t`) of `Experiment_Summaries.txt` of the HyperKvasir runs |
 
 ---
 
@@ -269,14 +303,14 @@ couples the latents of neighbouring frames; the decoder maps the latents back to
 | Prior, `VAE` | $p(z_i) = \mathcal{N}(0, I)$, independent across frames |
 | Prior, GP-VAE models | For each latent dimension $q$ independently, $Z_{:,q} \mid x \sim \mathcal{N}(0, K_{xx} + \sigma_n^2 I)$ |
 
-The GP kernel is a scaled Cauchy kernel over raw frame numbers (`KERNEL = 'CAUCHY'`):
+The GP kernel is a scaled Cauchy kernel over raw frame numbers (`experiment.kernel=CAUCHY`):
 
 $$k(x, x') = s \cdot \frac{1}{1 + (x - x')^2 / \ell^2}$$
 
 Its hyper-parameters are learned with the networks, inside hard bounds (`gpvae_endo/gp/gp.py`): lengthscale
 $\ell \in [1, 30]$ frames, output scale $s \in [0.5, 10]$, noise $\sigma_n^2 \in [10^{-3}, 1]$. With
-`USE_X_SCALING = True` the frame numbers are min-max scaled to [0, 1] and the lengthscale bounds become
-[0.025, 2]. RBF and Matérn kernels are also available.
+`data.use_x_scaling=true` the frame numbers are min-max scaled to [0, 1] and the lengthscale bounds become
+[0.025, 2]. RBF and Matérn kernels are also available (`RBF`, `MATERN`).
 
 ### Objective
 
@@ -288,21 +322,27 @@ with $z$ drawn by the reparameterisation trick.
 
 - $\text{MSE}_M$ is the squared error summed over valid pixels only, divided by the number of valid pixels.
   The mask $M$ marks specular highlights and other artefacts as invalid (see [Data](#3-data)).
-- LPIPS uses the VGG backbone. Both images are bilinearly resized to `training.lpips_res` (256) first.
+- LPIPS uses the VGG backbone. Both images are bilinearly resized to `training.lpips_res` (256) first. The mask is
+  not applied to this term.
 - The weights are `training.loss_weights` = {mse 4, lpips 2, kl 1}. An optional PatchGAN term on the decoder output
-  exists, but it is off (`MUST_USE_DECODER_GAN = False`).
+  exists, but it is off (`training.gan.enabled=false`).
 - $\beta(t)$ is 0 for the first `training.warmup_epochs` (50) epochs. It then ramps linearly to its maximum
-  (`max_beta`) over `training.ramp_epochs` (50) epochs.
+  (`max_beta`) over `training.ramp_epochs` (50) epochs. `max_beta` is fixed in the model classes: 1e-2 for
+  `VAE`, 1e-3 for the GP-VAE models.
 
-The models differ only in the KL term. `VAEModel.compute_kl_term` is the hook each subclass overrides.
+The models differ mainly in the KL term. `VAEModel.compute_kl_term` is the hook each subclass overrides.
 
 | Model | KL term | Cost per step |
 |---|---|---|
 | `VAE` | $\text{KL}(q(z_i) \,\Vert\, \mathcal{N}(0, I))$, summed over $Q$, averaged over the batch | $O(bQ)$ |
-| `GPVAE_Casale` | Exact $\text{KL}(q(Z) \,\Vert\, \mathcal{N}(0, K_{xx}))$ over all $N$ training frames (Casale et al. 2018). Re-encodes every frame at each step | $O(N^3 + NQ)$ |
-| `GPVAE_HPA` | Neighbour-block approximation (Shi et al. 2025). For each batch frame $i$, take the block $B_i$ = {$i$ and its $H$ nearest frames in time}, `experiment.nr_of_neighbours` = 50. The KL is between $q(Z_{B_i})$ and the GP prior restricted to $B_i$, divided by the block size | $O(b H^3)$ |
-| `GPVAE_SPA` | Neighbour conditional. The KL is between $q(z_i)$ and the GP conditional $p(z_i \mid z_{\text{nb}(i)}) = \mathcal{N}(\alpha_i^\top z_{\text{nb}(i)}, v_i)$, scaled by $N/b$ | $O(b H^3)$ |
+| `GPVAE_Casale` | Exact $\text{KL}(q(Z) \,\Vert\, \mathcal{N}(0, K_{xx}))$ over all $N$ training frames (Casale et al. 2018). Re-encodes every frame at each step. Base class of the two models below; it cannot be trained itself (see below) | $O(N^3 + NQ)$ |
+| `GPVAE_HPA` | Neighbour-block approximation (Shi et al. 2025). For each batch frame $i$, take the block $B_i$ = {$i$ and its $H$ nearest frames in time}, `experiment.nr_of_neighbours` = 50. The KL is between $q(Z_{B_i})$ and the GP prior restricted to $B_i$, divided by the block size and averaged over $Q$ | $O(b H^3)$ |
+| `GPVAE_SPA` | Neighbour conditional. The KL is between $q(z_i)$ and the GP conditional $p(z_i \mid z_{\text{nb}(i)}) = \mathcal{N}(\alpha_i^\top z_{\text{nb}(i)}, v_i)$, averaged over $Q$ and scaled by $N/b$ | $O(b H^3)$ |
 | `MSVQ_VAE` | No KL. A multi-scale vector-quantised autoencoder with an EMA codebook and a commitment loss. It serves as a non-GP baseline | — |
+
+`GPVAE_Casale` is not one of the paper's models and has no entry in `experiment.allowed_pairs_per_model`. With
+an entry added, its training stops with a `TypeError` as soon as the KL weight is no longer 0, as in the
+original code.
 
 HPA and SPA build a fixed k-nearest-neighbour graph over the frame numbers once, at construction.
 
@@ -381,7 +421,7 @@ The encoder input is a batch of frames in `(B, H, W, C)` layout. Every encoder o
 |---|---|---|---|
 | `EndoVAEEnc` | `networks/endovae.py:EndoVAEEncoder` | Stride-2 4×4 conv + ReLU stack: 336→168→84→42→21 px, channels 32→64→128→256 (stops at the 256-channel cap). Flattened (256·21·21 = 112,896) → `Linear` → 2Q | All |
 | `GastroEnc` | `networks/vit.py:GastronetViTEncoder` | ViT-B/14 pretrained on GastroNet-5M (Boers et al. 2024; `dinov2_base.pth`, see [Pretrained weights](#2-pretrained-weights)). Input resized to 224 px; the 768-d CLS feature goes to an MLP head 768→1024→512→512→2Q (GELU, dropout 0.1) | Head only. The backbone is frozen, so its features are computed once for all frames and cached (`backbone_feats`) |
-| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters (`training.lora_lr` = 1e-5) |
+| `GaLoRaEnc` | `networks/vit.py:GastronetViTEncoderLoRABackbone` | Same ViT at 336 px. Rank-8 LoRA adapters (`networks/lora.py`) on the `qkv`, `proj`, `fc1` and `fc2` linears, plus the same MLP head | Head + LoRA adapters. The adapters' learning rate is `training.lora_lr` (1e-5) in `VAE`, but `experiment.learning_rate` (1e-3) in the GP-VAE models |
 | `CNNEnc` | `networks/cnn.py:CNNEncoder` | Generic conv encoder that downsamples until the feature map is `training.min_spatial` (8) | All |
 | `MSVQEnc` | `networks/msvq.py:MSVQEncoder` | Multi-scale conv blocks (3×3, 5×5 and 7×7 branches). `MSVQ_VAE` only | All |
 
@@ -392,6 +432,9 @@ The encoder input is a batch of frames in `(B, H, W, C)` layout. Every encoder o
 | `EndoVAEDec` | `networks/endovae.py:EndoVAEDecoder` | Mirror of `EndoVAEEnc`. Outputs logits in the normalised pixel space (no output activation) |
 | `CNNDecRes` | `networks/cnn.py:CNNDecoderResidual` | Upsampling conv decoder with residual GroupNorm blocks (`networks/blocks.py`) |
 | `MSVQDec` | `networks/msvq.py:MSVQDecoder` | Decoder of the quantised feature map. `MSVQ_VAE` only |
+
+`CNNEnc` and `CNNDecRes` are not used in the experiments. To run them, add their pair to
+`experiment.allowed_pairs_per_model`.
 
 In `MSVQ_VAE` the encoder's feature map is flattened and mapped by a linear layer to a latent vector of
 size `experiment.latent_dim`. A second linear layer maps it back to a feature map, which is quantised against an
@@ -436,7 +479,8 @@ specular and over-exposure detectors exist but are switched off). Mask previews 
 The DUCK-Net detector (`scripts/utils/MaskPixels.py:detect_specular_ducknet`) pads the frame with reflected
 borders, runs the network at 256 × 256 and flags pixels with probability > 0.1. It also flags pixels with
 grayscale intensity > 225, which the network can miss, and dilates the combined mask with a 5 × 5 kernel
-twice. The second column of the figure in [Evaluation](#5-evaluation) shows the resulting masks in blue.
+twice. The second column of the figure in [Evaluation](#5-evaluation) shows the resulting masks in blue. The
+HyperKvasir data files of our runs have a larger mask, made in another way (see [step 3](#3-get-the-data)).
 
 ### Train/test split (`data/dataset.py:split_frames`)
 
@@ -445,7 +489,7 @@ twice. The second column of the figure in [Evaluation](#5-evaluation) shows the 
 - `data.must_use_gap_for_test`: instead, a contiguous block of `data.gap_size` frames in the middle of the video.
 - `data.percentage_for_tail`: additionally holds out the last part of the video (extrapolation).
 
-Both sets are sorted by frame number. The models see raw frame numbers unless `USE_X_SCALING = True`.
+Both sets are sorted by frame number. The models see raw frame numbers unless `data.use_x_scaling=true`.
 
 ---
 
@@ -465,8 +509,8 @@ Both sets are sorted by frame number. The models see raw frame numbers unless `U
    `training.early_stopping_start_fraction` (50 %) of the epochs. Then step the LR schedule.
 
 **Optimiser and schedule.** Adam with learning rate `experiment.learning_rate` (1e-3). The GP hyper-parameters get
-10× that rate. The LR warms up linearly from 0.1× to 1× over `training.warmup_epochs`, then decays with a cosine
-schedule to 1e-5.
+10× that rate, and the LoRA adapters of `VAE` get `training.lora_lr` (1e-5). The LR warms up linearly from 0.1×
+to 1× over `training.warmup_epochs`, then decays with a cosine schedule to 1e-5.
 
 **Frozen ViT cache.** For `GastroEnc`, the backbone runs once over all frames at construction. Training
 then runs only the MLP head on the cached features.
@@ -476,6 +520,10 @@ restored at the end. Only epochs at the full KL weight ($\beta = $ `max_beta`) a
 epochs have a lower loss only because β is lower. If training stops before β reaches its maximum, the last
 epoch is kept. Afterwards every training frame is encoded once more. The means become `model.Z` /
 `model.mu_all`, and the GP regression in `time_encode` conditions on them.
+
+**MSVQ-VAE.** Its loop differs in three ways: the frames are shuffled once, before the first epoch; the best
+epoch is chosen among all epochs, because there is no KL term; and the training frames are not encoded again
+afterwards.
 
 **Checkpointing** (`training/checkpoint.py`, enabled with `checkpoint.enabled=true`). The loop saves its full state
 at epoch boundaries: weights (loaded back *into* the existing modules, because the optimiser holds
@@ -514,7 +562,7 @@ the held-out frames. Its level depends on the learned kernel hyper-parameters, s
 configuration, not across configurations.*
 
 Metrics (`evaluation/metrics.py`) are computed on frames denormalised to RGB in [0, 1]. With
-`data.must_use_mask`, they cover only the valid pixels.
+`data.must_use_mask`, RMSE, SSIM and PSNR cover only the valid pixels; FID always uses the whole frames.
 
 The denormalisation of a batch of frames was corrected in the revision of the paper: before, only the first
 three pixel columns of each frame were restored and the rest stayed at zero, which changed RMSE, PSNR, SSIM and
@@ -534,8 +582,10 @@ Each model also gets the following outputs:
 - latent trajectories, with optional 2-D and PCA plots;
 - the GP posterior per latent dimension with its uncertainty band;
 - the prior covariance (optional);
-- comparison images and a side-by-side MP4 (original | original with mask | reconstruction);
-- every reconstructed frame as a PNG (`evaluation.must_reconstruct_all`).
+- comparison images;
+- an MP4 with four panels (run information, original, original with mask, reconstruction) and every
+  reconstructed frame as a PNG (`evaluation.must_reconstruct_all`). Here training frames are image-encoded and
+  held-out frames time-encoded, so the held-out frames of `VAE` and `MSVQ_VAE` are black.
 
 <p align="center">
   <img src="docs/figures/reconstructions.jpg" alt="Frame 50 of each of the nine C3VD videos: original, masked frame (mask in blue), VAE reconstruction, GPVAE-HPA reconstruction, and their difference map with a magnified 64x64 region" width="650">
@@ -555,7 +605,8 @@ initialisation of the next model in the same run.
 
 ```
 train.py                       command line (Hydra): python train.py dataset=<video> [key=value ...]
-conf/                          Hydra config groups: machine/local, dataset/ (the 9 C3VD videos), run/ (experiment, pretrained)
+conf/                          Hydra config groups: machine/local, dataset/ (the 9 C3VD videos), run/ (experiment, pretrained,
+                               full_training, gap, latent_dim, no_mask)
 gpvae_endo/                    the package
   cli.py                       runs one experiment and turns the outcome into an exit code
   pipeline.py                  one experiment run, end to end
@@ -575,6 +626,7 @@ gpvae_endo/                    the package
 scripts/                       make_npz.py, prepare_dataset.py, parse_experiment_summaries.py,
                                utils/ (one-off analysis and plotting scripts)
 docs/figures/                  figures from the paper, used in this README
+docs/review_scripts/           checks of the original code (bugs, time per training step)
 tests/                         pytest suite
 ```
 
@@ -593,11 +645,11 @@ Ready-made settings in `conf/` can be combined:
 
 | Option | Use it for |
 |---|---|
-| `dataset=<video>` | one of the 9 C3VD videos (300 epochs) |
+| `dataset=<video>` | one of the 9 C3VD videos (300 epochs, unless `run=` sets another number). For Kvasir-Capsule and HyperKvasir use `data.substring_filter=<video>` |
 | `run=experiment` | the paper's 9 combinations (`VAE`, `GPVAE_HPA`, `GPVAE_SPA` × 3 encoders) |
 | `run=pretrained` | the same, but evaluate the models already in `Saved_Models/` instead of training |
 | `run=full_training`, `gap`, `latent_dim`, `no_mask` | the other paper experiments (see [Reproducing the paper](#reproducing-the-paper)) |
-| `machine=local` | quick tests on a laptop (100 epochs, batch 8, smaller LPIPS) |
+| `machine=local` | quick tests on a laptop (batch 8, smaller LPIPS, fewer model and encoder combinations; 100 epochs, but `dataset=` and `run=` override that). It writes the reconstructed frames to `C:/Endo/Recon/`; change that with `paths.folder_to_save_reconstructed=Recon/` |
 
 For example, `uv run python train.py dataset=c1_descending_t1_v2 run=experiment`.
 
@@ -635,9 +687,11 @@ Both are public; the download links are in [Pretrained weights](#2-pretrained-we
 ## 9. Running
 
 ```bash
-uv run python train.py                                                      # default settings
+uv run python train.py                                                      # default settings (video c1_ascending_t1_v1)
 uv run python train.py dataset=c1_descending_t1_v2                          # one video
 uv run python train.py dataset=c1_descending_t1_v2 run=experiment           # the paper's 9 combinations
+uv run python train.py data.substring_filter=kvasir_<id> run=experiment                 # a Kvasir-Capsule video
+uv run python train.py data.substring_filter=hyperkvasir-camera_a_<id>_ run=experiment  # a HyperKvasir video
 uv run python train.py dataset=c1_descending_t1_v2 run=pretrained           # evaluate saved models again
 uv run python train.py dataset=c1_descending_t1_v2 machine=local            # quick laptop settings
 uv run python train.py dataset=c1_descending_t1_v2 checkpoint.enabled=true  # with checkpoint/resume
@@ -663,7 +717,8 @@ For a short run that only checks that everything works, see [Smoke test](#4-smok
 
 ## 10. Outputs
 
-All outputs are written relative to the working directory.
+All outputs are written relative to the working directory (except the reconstructed frames with `machine=local`,
+see [Configuration](#7-configuration)).
 
 | Path | Content |
 |---|---|
@@ -672,10 +727,11 @@ All outputs are written relative to the working directory.
 | `Saved_Models/*.pth` | Trained models (`state_dict_full`: networks, GP state, latents, loss histories). Reused when `experiment.must_always_train_from_scratch=false` |
 | `Saved_Models/*.ckpt.pt` | Training checkpoints (`checkpoint.enabled=true`) |
 | `Pics/` | Loss curves, RMSE per frame, latent plots, GP posterior and covariance plots |
-| `Debug/<video>/` | Comparison images and the side-by-side MP4 |
+| `Debug/<video>/` | Comparison images and the four-panel MP4 |
 | `Recon/<video>/Frames/` | Every reconstructed frame as a PNG |
 
-`scripts/parse_experiment_summaries.py` turns the summary tables into CSV.
+`scripts/parse_experiment_summaries.py <Experiment_Summaries.txt>` prints the mean and standard deviation of the
+training-frame metrics per model, encoder and decoder; `--json <file>` saves all parsed rows.
 
 ---
 

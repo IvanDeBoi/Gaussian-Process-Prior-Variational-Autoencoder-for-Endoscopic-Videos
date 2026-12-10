@@ -1,6 +1,6 @@
 """Optional decoder GAN (a PatchGAN discriminator on the reconstructions) for the VAE-family models.
 
-Switched off in every shipped config (``MUST_USE_DECODER_GAN = False``); kept so the option still works.
+Switched off in every shipped config (``training.gan.enabled=false``); kept so the option still works.
 """
 from __future__ import annotations
 

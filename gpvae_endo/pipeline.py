@@ -69,13 +69,13 @@ def run(config: Config, config_source: str = "defaults") -> None:
     torch.set_default_dtype(torch.float32)
 
     print(f"{cfg.substring_filter}")
-    print(f"SEED: {cfg.seed}")
+    print(f"data.seed: {cfg.seed}")
     print(f"DEVICE: {cfg.device}")
-    print(f"MUST_ALWAYS_TRAIN_FROM_SCRATCH: {cfg.must_always_train_from_scratch}")
-    print(f"MUST_USE_MASK: {cfg.must_use_mask}")
-    print(f"MUST_USE_LPIPS: {cfg.must_use_lpips}")
-    print(f"MUST_USE_DECODER_GAN: {cfg.must_use_decoder_gan}")
-    print(f"MUST_RECONSTRUCT_GAP: {cfg.must_use_gap_for_test}")
+    print(f"experiment.must_always_train_from_scratch: {cfg.must_always_train_from_scratch}")
+    print(f"data.must_use_mask: {cfg.must_use_mask}")
+    print(f"training.must_use_lpips: {cfg.must_use_lpips}")
+    print(f"training.gan.enabled: {cfg.must_use_decoder_gan}")
+    print(f"data.must_use_gap_for_test: {cfg.must_use_gap_for_test}")
     require_gpu_or_allowed_cpu()  # fail fast, before loading the data
     if checkpoints.enabled:
         print(f"Checkpoints: on (every {checkpoints.interval_s:.0f} s; "
